@@ -22,5 +22,6 @@ struct CompressedTexture {
     bool isValid(uint32_t face,uint32_t level)const{return valid.at(face*levels+level)!=0;}
     void markValid(uint32_t face,uint32_t level){valid.at(face*levels+level)=1;}
     void invalidate(uint32_t face,uint32_t level){valid.at(face*levels+level)=0;}
+    uint32_t validCount()const{return static_cast<uint32_t>(std::count(valid.begin(),valid.end(),uint8_t(1)));}
 };
 struct CompressedView {std::shared_ptr<CompressedTexture> texture;uint32_t level=0,face=0;};
