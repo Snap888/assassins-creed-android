@@ -634,6 +634,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         requestRefreshRate(surfaceHolderSurface());
         if (thermalCapFps > 0) nativeSetMaxFps(thermalCapFps);
         if (!envs.contains(";AC_LANGUAGE=")) nativeSetEnv("AC_LANGUAGE", Launcher.get(prefs, "lang"));
+        if (!envs.contains(";AC_CPU_DXT=")) nativeSetEnv("AC_CPU_DXT", "cpu".equals(Launcher.get(prefs, "dxt")) ? "1" : "0");
         if (!envs.contains(";AC_VK_DRIVER=")) {
             String selectedDriver = Launcher.get(prefs, "driver");
             if ("custom".equals(selectedDriver)) {
