@@ -32,12 +32,14 @@ case 30:{*argumentCount=5;
 case 31:{*argumentCount=3;
     auto source=nativeObject<IDirect3DBaseTexture9>(args[1]);
     auto destination=nativeObject<IDirect3DBaseTexture9>(args[2]);
-    bool sourceDxt=objects.at(args[1]).compressed.texture!=nullptr;
-    bool destinationDxt=objects.at(args[2]).compressed.texture!=nullptr;
-    HRESULT status=device->UpdateTexture(source,destination);
+    auto sourceView=compressionView(args[1]),destinationView=compressionView(args[2]);
+    bool sourceDxt=bool(sourceView.texture),destinationDxt=bool(destinationView.texture);
+    HRESULT status=(sourceDxt&&destinationDxt)?
+        copyCpuDxtTexture(source,destination,sourceView,destinationView):device->UpdateTexture(source,destination);
     if(sourceDxt||destinationDxt)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
-        "D3D9 UpdateTexture source=%08x fallback=%u destination=%08x fallback=%u status=%08x",
-        args[1],sourceDxt?1u:0u,args[2],destinationDxt?1u:0u,uint32_t(status));
+        "D3D9 UpdateTexture source=%08x fallback=%u destination=%08x fallback=%u status=%08x path=%s",
+        args[1],sourceDxt?1u:0u,args[2],destinationDxt?1u:0u,uint32_t(status),
+        sourceDxt&&destinationDxt?"cpu-dxt-copy":"native");
     return status;}
 case 32:{*argumentCount=3;return device->GetRenderTargetData(nativeObject<IDirect3DSurface9>(args[1]),nativeObject<IDirect3DSurface9>(args[2]));}
 case 33:{*argumentCount=3;return device->GetFrontBufferData(static_cast<UINT>(args[1]),nativeObject<IDirect3DSurface9>(args[2]));}
