@@ -22,7 +22,7 @@
     <string name="setting_line">"%1$s:  %2$s"</string>
     <string name="set_lang">"Lingua"</string>
     <string name="set_driver">"Driver Vulkan"</string>
-    <string name="set_driver_vals">"Auto (Turnip)|Turnip|Sistema"</string>
+    <string name="set_driver_vals">"Auto (Turnip)|Turnip|Sistema|Personalizzato (ZIP)"</string>
     <string name="set_fps">"Fotogrammi al secondo"</string>
     <string name="set_fps_vals">"30 fps (consigliato, come l\'originale)|60 fps (varia nella folla)"</string>
     <string name="set_touch">"Comandi touch"</string>
@@ -52,4 +52,11 @@
     <string name="btn_copy_log">"COPIA LOG (100 RIGHE)"</string>
     <string name="jit_cleared">"Cache JIT svuotata (%1$d file rimossi)."</string>
     <string name="log_copied">"Ultime 100 righe copiate negli appunti."</string>
+x => [
+  ["set_lang_vals",x.names],
+  ["btn_install_driver",x.button],
+  ["driver_zip_hint",x.hint],
+  ["driver_installed",x.ok],
+  ["driver_install_failed",x.fail]
+].map(([k,v])=>`    <string name="${k}">"${v.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}"</string>`).join("\n")
 </resources>
