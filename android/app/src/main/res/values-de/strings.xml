@@ -57,4 +57,5 @@
     <string name="driver_zip_hint">"Das ZIP muss libvulkan_freedreno.so oder libvulkan_turnip.so für ARM64 sowie benötigte Bibliotheken enthalten."</string>
     <string name="driver_installed">"%1$s-ARM64-Treiber installiert. Starte das Spiel neu, um ihn zu verwenden."</string>
     <string name="driver_install_failed">"Treiberinstallation fehlgeschlagen: %1$s"</string>
+    <string name="starting_game">"AssassinsCreed_Dx9.exe wird gestartet …"</string>
 </resources>
