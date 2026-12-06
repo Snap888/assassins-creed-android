@@ -342,7 +342,11 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
     }
     // Log the first calls of each method; tokens span 0x7e000000..0x7e00ffff.
     static uint8_t methodCalls[4096];auto& calls=methodCalls[((token-methodBase)>>4)&4095];
-    if(__builtin_expect(calls<3,0)&&++calls)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 COM kind=%u method=%u",kind,method);
+    // This generic per-method trace is useful only when explicitly requested; otherwise
+    // it floods the log during texture streaming and obscures actual resource failures.
+    static const bool traceComMethods=[](){const char* e=std::getenv("AC_D3D9_TRACE");return e&&*e=='1';}();
+    if(traceComMethods&&__builtin_expect(calls<3,0)&&++calls)
+        NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 COM kind=%u method=%u",kind,method);
     // Counts belong to the guest COM wrapper. DXVK texture subresources
     // delegate AddRef/Release to their parent texture, so native counts can
     // include ownership through a different guest object. Returning them made
