@@ -91,6 +91,9 @@ void copyLockBack(uint32_t address,uint32_t subresource){
         uint32_t offset=(data.rectangle.top/4)*data.pitch+(data.rectangle.left/4)*texture.blockBytes();
         for(uint32_t row=0;row<data.rows;++row)std::memcpy(raw.data()+offset+row*data.pitch,static_cast<const uint8_t*>(pointer(data.guest))+row*data.pitch,data.rowBytes);
         uint32_t width=texture.mipWidth(data.compressed.level),height=texture.mipHeight(data.compressed.level);
+        if(data.rectangle.left==0&&data.rectangle.top==0&&
+           data.rectangle.right==static_cast<LONG>(width)&&data.rectangle.bottom==static_cast<LONG>(height))
+            texture.markValid(data.compressed.face,data.compressed.level);
         auto pixels=decodeDXT(texture.mode(),width,height,raw.data(),raw.size());
         static std::atomic<uint32_t> dxtDecodeLogCount{0};
         uint32_t decodeLog=dxtDecodeLogCount.fetch_add(1,std::memory_order_relaxed);
@@ -185,8 +188,9 @@ HRESULT copyCpuDxtTexture(IDirect3DDevice9* device,IDirect3DBaseTexture9* source
         }
         const uint32_t width=srcDesc.Width,height=srcDesc.Height;
         const uint32_t blocksWide=(width+3)/4,blocksHigh=(height+3)/4,rowBytes=blocksWide*blockBytes;
-        std::vector<uint8_t> raw(size_t(rowBytes)*blocksHigh);
-        if(srcView.texture){
+        std::vector<uint8_t> raw(size_t(rowBytes)*blocksHigh),rgba;
+        bool sourceRgba=false;
+        if(srcView.texture&&srcView.texture->isValid(face,level)){
             if(srcView.texture->mipWidth(level)!=width||srcView.texture->mipHeight(level)!=height){
                 srcSurface->Release();stageSurface->Release();status=D3DERR_INVALIDCALL;break;
             }
@@ -195,6 +199,24 @@ HRESULT copyCpuDxtTexture(IDirect3DDevice9* device,IDirect3DBaseTexture9* source
                 srcSurface->Release();stageSurface->Release();status=D3DERR_INVALIDCALL;break;
             }
             std::memcpy(raw.data(),shadow.data(),raw.size());
+        }else if(srcView.texture){
+            // UpdateSurface/ColorFill/StretchRect can modify the decoded RGBA backing
+            // without producing DXT blocks. Never treat the zero/stale shadow as source.
+            if(!dstView.texture||srcDesc.Format!=D3DFMT_A8B8G8R8){
+                srcSurface->Release();stageSurface->Release();status=D3DERR_INVALIDCALL;break;
+            }
+            D3DLOCKED_RECT srcLock{};
+            status=srcSurface->LockRect(&srcLock,nullptr,D3DLOCK_READONLY);
+            if(FAILED(status)){srcSurface->Release();stageSurface->Release();break;}
+            if(srcLock.Pitch<static_cast<INT>(width*4)){
+                srcSurface->UnlockRect();srcSurface->Release();stageSurface->Release();status=D3DERR_INVALIDCALL;break;
+            }
+            rgba.resize(size_t(width)*height*4);
+            for(uint32_t y=0;y<height;++y)
+                std::memcpy(rgba.data()+size_t(y)*width*4,static_cast<const uint8_t*>(srcLock.pBits)+size_t(y)*srcLock.Pitch,size_t(width)*4);
+            status=srcSurface->UnlockRect();
+            if(FAILED(status)){srcSurface->Release();stageSurface->Release();break;}
+            sourceRgba=true;
         }else{
             if(srcDesc.Format!=originalFormat){
                 srcSurface->Release();stageSurface->Release();status=D3DERR_INVALIDCALL;break;
@@ -217,11 +239,12 @@ HRESULT copyCpuDxtTexture(IDirect3DDevice9* device,IDirect3DBaseTexture9* source
                 if(stageDesc.Format!=D3DFMT_A8B8G8R8||stageLock.Pitch<static_cast<INT>(width*4)){
                     status=D3DERR_INVALIDCALL;
                 }else{
-                    auto rgba=decodeDXT(mode,width,height,raw.data(),raw.size());
+                    auto decoded=sourceRgba?std::move(rgba):decodeDXT(mode,width,height,raw.data(),raw.size());
                     for(uint32_t y=0;y<height;++y)
                         std::memcpy(static_cast<uint8_t*>(stageLock.pBits)+size_t(y)*stageLock.Pitch,
-                                    rgba.data()+size_t(y)*width*4,size_t(width)*4);
-                    dstView.texture->bytes(face,level)=raw;
+                                    decoded.data()+size_t(y)*width*4,size_t(width)*4);
+                    if(sourceRgba)dstView.texture->invalidate(face,level);
+                    else {dstView.texture->bytes(face,level)=raw;dstView.texture->markValid(face,level);}
                 }
             }else{
                 if(stageDesc.Format!=originalFormat||stageLock.Pitch<static_cast<INT>(rowBytes)){
