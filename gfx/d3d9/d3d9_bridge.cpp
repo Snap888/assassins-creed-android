@@ -20,6 +20,7 @@
 #include <chrono>
 #include <thread>
 #include <cstdlib>
+#include <utility>
 
 extern "C" IDirect3D9* Direct3DCreate9(UINT sdk);
 extern "C" void dxvkAndroidSetWindow(ANativeWindow* window);
