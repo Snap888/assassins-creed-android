@@ -1,3 +1,0 @@
-ac_jit_cache path=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/user/jit-cache/acjit-v4-aarch64-6236b06eb444d017.bin loaded=27679 bytes=34861124
-ac_jit_init base=0x00400000 size=0x17bd000 code=0x00401000..0x0167c000 sha16=6236b06eb444d017 cached=27679
-ac_jit_add_image base=0x18000000 size=0x38000 code=0x18001000..0x18023400
