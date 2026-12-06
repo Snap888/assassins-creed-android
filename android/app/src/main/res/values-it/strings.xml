@@ -114,4 +114,6 @@
     <string name="analog_invert_camera_y">Inverti asse Y della telecamera</string>
     <string name="menu_exit_game">Esci dal gioco</string>
     <string name="menu_exit_confirm">Vuoi davvero uscire dal gioco?</string>
+    <string name="set_dxt">Texture compresse</string>
+    <string-array name="set_dxt_vals"><item>Automatico (consigliato)</item><item>Decodifica DXT tramite CPU (compatibilità)</item></string-array>
 </resources>
