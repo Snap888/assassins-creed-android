@@ -81,6 +81,8 @@ void shadowWriteBack(BufferShadow& sh,const ResourceLock& l){
 void copyLockBack(uint32_t address,uint32_t subresource){
     auto lock=resourceLocks.find(lockKey(address,subresource));if(lock==resourceLocks.end())throw std::runtime_error("D3D9 unlock without guest lock");
     auto& data=lock->second;
+    static std::atomic<uint32_t> dxtUnlockLogCount{0};
+    uint32_t dxtLogIndex=data.dxt?dxtUnlockLogCount.fetch_add(1,std::memory_order_relaxed):UINT32_MAX;
     if(data.shadow){
         uint64_t t0=lockClock();auto sh=bufferShadows.find(address);if(sh!=bufferShadows.end())shadowWriteBack(sh->second,data);
         lockStats.ns+=lockClock()-t0;return;
@@ -96,12 +98,18 @@ void copyLockBack(uint32_t address,uint32_t subresource){
         auto pixels=decodeDXT(texture.mode(),width,height,raw.data(),raw.size());
         for(int32_t row=0;row<data.rectangle.bottom-data.rectangle.top;++row)
             std::memcpy(static_cast<uint8_t*>(data.native)+row*data.nativePitch,pixels.data()+((size_t(data.rectangle.top)+row)*width+data.rectangle.left)*4,(data.rectangle.right-data.rectangle.left)*4);
+        if(dxtLogIndex<24){
+            uint32_t compressedHash=2166136261u,rgbaHash=2166136261u;
+            for(uint8_t value:raw)compressedHash=(compressedHash^value)*16777619u;
+            for(uint8_t value:pixels)rgbaHash=(rgbaHash^value)*16777619u;
+            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","DXT Decode #%u object=%08x subresource=%u fmt=%08x size=%ux%u compressedHash=%08x rgbaHash=%08x firstRGBA=%02x%02x%02x%02x",
+                dxtLogIndex,address,subresource,texture.format,width,height,compressedHash,rgbaHash,
+                pixels.size()>0?pixels[0]:0,pixels.size()>1?pixels[1]:0,pixels.size()>2?pixels[2]:0,pixels.size()>3?pixels[3]:0);
+        }
     }
-    if(data.dxt){
-        static std::atomic<uint32_t> dxtUnlockLogCount{0};
-        uint32_t n=dxtUnlockLogCount.fetch_add(1,std::memory_order_relaxed);
-        if(n<8)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 DXT Unlock #%u object=%08x subresource=%u rows=%u rowBytes=%u pitch=%u nativePitch=%u flags=%08x",
-            n,address,subresource,data.rows,data.rowBytes,data.pitch,data.nativePitch,data.flags);
+    if(data.dxt&&dxtLogIndex<24){
+        NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 DXT Unlock #%u object=%08x subresource=%u rows=%u rowBytes=%u pitch=%u nativePitch=%u flags=%08x",
+            dxtLogIndex,address,subresource,data.rows,data.rowBytes,data.pitch,data.nativePitch,data.flags);
     }
     if(data.buffer)lockStats.ns+=lockClock()-t0;
 }
