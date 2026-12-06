@@ -108,6 +108,49 @@ void copyLockBack(uint32_t address,uint32_t subresource){
     if(data.buffer)lockStats.ns+=lockClock()-t0;
 }
 
+
+/* CPU-DXT fallback textures have RGBA8 native storage and a compressed shadow.
+ * D3D9 UpdateTexture does not invoke guest LockRect/UnlockRect, so the ordinary
+ * path would copy the still-empty native source. Decode the shadow explicitly
+ * when both ends use the fallback representation. */
+HRESULT copyCpuDxtTexture(IDirect3DBaseTexture9* source,IDirect3DBaseTexture9* destination,
+                          const CompressedView& srcView,const CompressedView& dstView){
+    if(!srcView.texture||!dstView.texture)return D3DERR_INVALIDCALL;
+    if(source->GetType()!=destination->GetType())return D3DERR_INVALIDCALL;
+    if(source->GetType()!=D3DRTYPE_TEXTURE&&source->GetType()!=D3DRTYPE_CUBETEXTURE)return D3DERR_INVALIDCALL;
+    auto& src=*srcView.texture;auto& dst=*dstView.texture;
+    if(src.width!=dst.width||src.height!=dst.height||src.levels!=dst.levels||src.faces!=dst.faces)
+        return D3DERR_INVALIDCALL;
+    uint32_t faces=src.faces,levels=std::min(src.levels,dst.levels);
+    for(uint32_t face=0;face<faces;++face)for(uint32_t level=0;level<levels;++level){
+        uint32_t width=src.mipWidth(level),height=src.mipHeight(level);
+        const auto& raw=src.bytes(face,level);
+        auto rgba=decodeDXT(src.mode(),width,height,raw.data(),raw.size());
+        IDirect3DSurface9* surface=nullptr;HRESULT status;
+        if(source->GetType()==D3DRTYPE_TEXTURE)
+            status=static_cast<IDirect3DTexture9*>(destination)->GetSurfaceLevel(level,&surface);
+        else
+            status=static_cast<IDirect3DCubeTexture9*>(destination)->GetCubeMapSurface(static_cast<D3DCUBEMAP_FACES>(face),level,&surface);
+        if(FAILED(status)||!surface)return FAILED(status)?status:D3DERR_INVALIDCALL;
+        D3DSURFACE_DESC desc{};status=surface->GetDesc(&desc);
+        if(FAILED(status)||desc.Width!=width||desc.Height!=height||desc.Format!=D3DFMT_A8B8G8R8){
+            surface->Release();return FAILED(status)?status:D3DERR_INVALIDCALL;
+        }
+        D3DLOCKED_RECT locked{};status=surface->LockRect(&locked,nullptr,0);
+        if(FAILED(status)){surface->Release();return status;}
+        if(locked.Pitch<static_cast<INT>(width*4)){
+            surface->UnlockRect();surface->Release();return D3DERR_INVALIDCALL;
+        }
+        for(uint32_t y=0;y<height;++y)
+            std::memcpy(static_cast<uint8_t*>(locked.pBits)+size_t(y)*locked.Pitch,
+                        rgba.data()+size_t(y)*width*4,size_t(width)*4);
+        status=surface->UnlockRect();surface->Release();
+        if(FAILED(status))return status;
+        dst.bytes(face,level)=raw;
+    }
+    return D3D_OK;
+}
+
 void releaseLock(uint32_t address,uint32_t subresource){auto lock=resourceLocks.find(lockKey(address,subresource));if(lock!=resourceLocks.end()){if(!lock->second.shadow)freeGuest(lock->second.guest);resourceLocks.erase(lock);}}
 HRESULT lockTexture(uint32_t address,uint32_t level,uint32_t output,const RECT* rect,uint32_t flags){
     if(!output||resourceLocks.count(lockKey(address,level)))return D3DERR_INVALIDCALL;
