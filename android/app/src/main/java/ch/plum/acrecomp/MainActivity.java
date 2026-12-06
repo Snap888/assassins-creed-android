@@ -57,6 +57,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     static native String nativeLogTail();
     static native void nativeSetSurface(Surface surface);
     static native int nativePresentCount();
+    static native String nativeDriverInfo();
     static native void nativePad(int index, boolean connected, int buttons, int lt, int rt, int lx, int ly, int rx, int ry);
     static native void nativeKey(int vk, boolean down);
     static native void nativeMouse(float nx, float ny, int buttons, int wheel);
@@ -796,8 +797,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
     private void appendHud(StringBuilder out, String line) { if (out.length() > 0) out.append('\n'); out.append(line); }
     private String driverDescription() {
+        try {
+            String active = nativeDriverInfo();
+            if (active != null && !active.isEmpty()) return active;
+        } catch (UnsatisfiedLinkError ignored) { }
         String d = Launcher.get(prefs, "driver");
-        if ("custom".equals(d)) return "Custom Vulkan";
+        if ("custom".equals(d)) return "Custom Vulkan (selected)";
         if ("turnip".equals(d)) return "Turnip (selected)";
         if ("system".equals(d)) return "System Vulkan (selected)";
         return S.t(R.string.hud_driver_auto);
