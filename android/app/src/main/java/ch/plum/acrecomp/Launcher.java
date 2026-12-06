@@ -277,6 +277,9 @@ final class Launcher {
             if (first == null) first = b;
         }
         panel.addView(button(S.t(R.string.btn_install_driver), false, x -> act.installDriverZip()));
+        TextView driverHint = text(S.t(R.string.driver_zip_hint), 11, DIM, false);
+        driverHint.setPadding(dp(4), dp(2), dp(4), dp(6));
+        panel.addView(driverHint);
         if (MainActivity.nativeIsLazyJit()) {
             String info = act.jitCacheInfo();
             String label = info != null && !info.isEmpty()
