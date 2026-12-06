@@ -825,7 +825,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private String driverDescription() {
         try {
             String active = nativeDriverInfo();
-            if (active != null && !active.isEmpty()) return active;
+            if (active != null && !active.isEmpty()) {
+                final String prefix = "Vulkan driver: ";
+                return active.startsWith(prefix) ? active.substring(prefix.length()) : active;
+            }
         } catch (UnsatisfiedLinkError ignored) { }
         String d = Launcher.get(prefs, "driver");
         if ("custom".equals(d)) return "Custom Vulkan (selected)";
