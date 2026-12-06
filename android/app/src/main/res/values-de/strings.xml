@@ -114,4 +114,6 @@
     <string name="analog_invert_camera_y">Kamera-Y-Achse umkehren</string>
     <string name="menu_exit_game">Spiel beenden</string>
     <string name="menu_exit_confirm">Möchtest du das Spiel wirklich beenden?</string>
+    <string name="set_dxt">Komprimierte Texturen</string>
+    <string-array name="set_dxt_vals"><item>Automatisch (empfohlen)</item><item>DXT-Dekodierung auf der CPU (Kompatibilität)</item></string-array>
 </resources>
