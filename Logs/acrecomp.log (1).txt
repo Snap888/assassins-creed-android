@@ -1,0 +1,145 @@
+ACRecomp log started; game=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed; user=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/user
+[0] runtime log: /storage/emulated/0/Android/data/ch.plum.acrecomp/files/user/acrecomp.log
+[0] DXVK_LOG_PATH: /storage/emulated/0/Android/data/ch.plum.acrecomp/files/user
+[0] AC_CPU_DXT: 0
+[0] Vulkan driver: Mesa Turnip ('Turnip Adreno (TM) 740', detected='')
+[0] device RAM: 11193 MB (DXVK maxAvailableMemory=2048 MB, lowRamMode=off)
+[0] guest space reserved at host 0x736fe00000 (host page 4096, thp on)
+[0] section .text    00401000 vsize 0127A7B3 raw 0127B000
+[0] section .rdata   0167C000 vsize 002452F7 raw 00246000
+[0] section .data    018C2000 vsize 001843B0 raw 0014D000
+[0] section .idata   01A47000 vsize 000024CE raw 00003000
+[0] section .tls     01A4A000 vsize 000003A2 raw 00001000
+[0] section _RDATA   01A4B000 vsize 000024FB raw 00003000
+[0] section .data1   01A4E000 vsize 000007C0 raw 00001000
+[0] section .rsrc    01A4F000 vsize 0016D765 raw 0016E000
+[0] static TLS template 01A4A000-01A4A2A1 zero 0 callbacks 0168010C
+[0] image /storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/AssassinsCreed_Dx9.exe base 00400000 size 017BD000 entry 00F9F445
+[0] bound 260 imports (4 without implementation; they stop when called)
+[4100] STATUS Image mapped (Lazy JIT, 27679 cached functions)
+[4100] ac_game_register: AC_DIAG_JUDY=(unset)
+[4100] lifted module binkw32.dll at 18000000 (0 relocations, 120 imports bound, 0 missing, 66 exports, 0 not lifted)
+[4100] GetProcAddress(kernel32.dll, IsProcessorFeaturePresent) -> FFE00570
+[4100] STATUS Running original entry point 00F9F445
+[4100] GetProcAddress(kernel32.dll, FlsAlloc) -> FFE00440
+[4100] GetProcAddress(kernel32.dll, FlsGetValue) -> FFE00460
+[4100] GetProcAddress(kernel32.dll, FlsSetValue) -> FFE00470
+[4100] GetProcAddress(kernel32.dll, FlsFree) -> FFE00450
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, InitializeCriticalSectionAndSpinCount) -> FFE00740
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, IsProcessorFeaturePresent) -> FFE00570
+[4100] SHGetSpecialFolderPathA(23) = C:\ProgramData
+[4100] SHGetSpecialFolderPathA(1A) = C:\Users\Player\AppData\Roaming
+[4100] CoCreateInstance({9A5EA990-...}) -> class not registered
+[4100] RegOpenKeyExA(80000002, SOFTWARE\Ubisoft\Assassin's Creed) -> found
+[4100] RegQueryValueExA(Language) -> Russian
+[4100] SetWindowsHookExA(id 13, proc 00401145, hmod 00400000, tid 0)
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] CreateThread(start 00FA3B17, param 038423F0, flags 4) -> handle 00000144 tid 4104
+[4100] thread 4104 named 'Gear::AsynchDevice'
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] CreateThread(start 00FA3B17, param 03842620, flags 4) -> handle 00000160 tid 4108
+[4100] thread 4108 named 'Loading'
+[4104] guest thread 4104 starts at 00FA3B17(038423F0)
+[4104] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4104] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4104] thread 4104 named 'Gear::AsynchDevice'
+[4108] guest thread 4108 starts at 00FA3B17(03842620)
+[4108] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4108] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4108] thread 4108 named 'Loading'
+[4108] thread 4108 named 'Loading'
+[4100] SetCurrentDirectory(C:\AssassinsCreed)
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] CreateThread(start 00FA3B17, param 03842880, flags 4) -> handle 00000174 tid 4112
+[4100] thread 4112 named 'TaskThread1'
+[4112] guest thread 4112 starts at 00FA3B17(03842880)
+[4112] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4112] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4112] thread 4112 named 'TaskThread1'
+[4112] thread 4112 named 'TaskThread1'
+[4100] SHGetSpecialFolderPathA(1A) = C:\Users\Player\AppData\Roaming
+[4100] GetPrivateProfileString([] , C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = 'None'
+[4100] GetPrivateProfileString([Options] SUPERVISATER_ON_OFF, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = 'None'
+[4100] GetPrivateProfileString([Renderer options] Output frequency, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = 'None'
+[4100] GetPrivateProfileString([Renderer DS3D Options] DS3D_CACHE_SIZE, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = '2097152'
+[4100] GetPrivateProfileString([Renderer DS3D Options] NO_OPTIMISATION_SOUND_CARDS, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = ''
+[4100] GetPrivateProfileString([Renderer DS3D Options] DISABLE_OPTIMISATION, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = 'FALSE'
+[4100] DirectSound: AAudio output 48000 Hz stereo float (burst 96)
+[4100] DirectSoundCreate8 -> 020121E0
+[4100] DirectSound: primary format 48000 Hz, 2 ch, 16 bit
+[4100] DirectSound IDirectSoundBuffer8::QueryInterface {31EFAC30-515C-11D0-A9AA-00AA0061BE93} -> E_NOINTERFACE
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] CreateThread(start 00FA3B17, param 03842AE0, flags 0) -> handle 0000017C tid 4116
+[4100] GetPrivateProfileString([Sound Manager Options] NB_AUDIBLE_VOICES, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = '48'
+[4100] GetPrivateProfileString([Sound Manager Options] NB_AUDIBLE_VOICES, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = '48'
+[4100] GetPrivateProfileString([Sound Manager Options] NB_AUDIBLE_VOICES, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = '48'
+[4100] GetPrivateProfileString([Sound Manager Options] NB_AUDIBLE_VOICES, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = '48'
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] CreateThread(start 00FA3B17, param 03842D10, flags 4) -> handle 00000180 tid 4120
+[4100] CreateFile(DataPC_Common.forge, acc 80000000, disp 3) -> 00000184
+[4100] DirectInput8Create -> 046A8F70
+[4100] DirectInput8 CreateDevice kind 2 -> 046A9020
+[4100] DirectInput8 CreateDevice kind 1 -> 046A9040
+[4100] DirectInput8 SetDataFormat kind 2: flags 2, data 20 bytes, 11 objects
+[4100]   object 0: guid A36D02E0 ofs 0 type 00FFFF03 flags 0
+[4100]   object 1: guid A36D02E1 ofs 4 type 00FFFF03 flags 0
+[4100]   object 2: guid A36D02E2 ofs 8 type 80FFFF03 flags 0
+[4100]   object 3: guid 00000000 ofs 12 type 00FFFF0C flags 0
+[4100]   object 4: guid 00000000 ofs 13 type 00FFFF0C flags 0
+[4100]   object 5: guid 00000000 ofs 14 type 80FFFF0C flags 0
+[4100]   object 6: guid 00000000 ofs 15 type 80FFFF0C flags 0
+[4100]   object 7: guid 00000000 ofs 16 type 80FFFF0C flags 0
+[4100]   object 8: guid 00000000 ofs 17 type 80FFFF0C flags 0
+[4100]   object 9: guid 00000000 ofs 18 type 80FFFF0C flags 0
+[4100]   object 10: guid 00000000 ofs 19 type 80FFFF0C flags 0
+[4100] DirectInput8 SetDataFormat kind 1: flags 2, data 256 bytes, 256 objects
+[4100] DirectInput8 EnumDevices(type 4, flags 1): gamepad reported
+[4100] DirectInput8 CreateDevice kind 3 -> 046A94F0
+[4116] guest thread 4116 starts at 00FA3B17(03842AE0)
+[4116] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4116] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4120] guest thread 4120 starts at 00FA3B17(03842D10)
+[4120] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4120] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] CreateFile(videos\LoadingScreen.bik, acc 80000000, disp 3) -> 00000188
+[4100] XInputGetState(0) call 1 from 007A7930
+[4100] XInputGetCapabilities(0, 1) from 007A7930
+[4108] CreateFile(DataPC.forge, acc 80000000, disp 3) -> 0000018C
+[4108] CreateFile(C:\AssassinsCreed\DataPC.forge, acc 80000000, disp 3, overlapped) -> 00000190
+[4100] GetPrivateProfileString([Sound Manager Options] NB_AUDIBLE_VOICES, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = '48'
+[4100] GetPrivateProfileString([Sound Manager Options] NB_AUDIBLE_VOICES, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = '48'
+[4100] CreateFile(C:\AssassinsCreed\DataPC_StreamedSounds.forge, acc 80000000, disp 3, overlapped) -> 00000194
+[4100] CreateFile(DataPC_StreamedSounds.forge, acc 80000000, disp 3) -> 00000198
+[4100] CreateFile(C:\AssassinsCreed\DataPC_StreamedSoundsRus.forge, acc 80000000, disp 3, overlapped) -> 0000019C
+[4100] CreateFile(DataPC_StreamedSoundsRus.forge, acc 80000000, disp 3) -> 000001A0
