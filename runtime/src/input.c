@@ -175,6 +175,17 @@ void tm_input_mouse(float nx, float ny, int buttons, int wheel) {
 
 /* The game put the Windows cursor somewhere (SetCursorPos, screen = client coordinates
  * here): relative motion is measured from there on. */
+/* Inject raw relative mouse motion for touch camera control. Unlike absolute cursor
+ * movement this never reaches a screen edge and is consumed by DirectInput. */
+void tm_input_mouse_relative(int dx, int dy) {
+    if (!dx && !dy) return;
+    pthread_mutex_lock(&g_mu);
+    g_mouse.dx += dx; g_mouse.dy += dy;
+    if (dx) mev_push(0, (uint32_t)dx);
+    if (dy) mev_push(4, (uint32_t)dy);
+    pthread_mutex_unlock(&g_mu);
+}
+
 void tm_input_mouse_warp(int x, int y) {
     pthread_mutex_lock(&g_mu);
     g_mouse.x = x; g_mouse.y = y; g_mouse.have = 1;
