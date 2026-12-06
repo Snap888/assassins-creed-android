@@ -281,7 +281,7 @@ static void shim_ReadFile(void) {
         RET(1, 5);
     }
     uint64_t t0 = tm_diag_on() ? tm_now_ns() : 0;
-    off_t read_offset = lseek(f->fd, 0, SEEK_CUR);
+    off_t read_offset = (f && strcasestr(f->path, ".forge")) ? lseek(f->fd, 0, SEEK_CUR) : -1;
     ssize_t r = read(f->fd, G2H(buf), n);
     int read_error = r < 0 ? errno : 0;
     trace_forge_read(f, read_offset < 0 ? 0 : (uint64_t)read_offset, n, r, read_error, 0);
