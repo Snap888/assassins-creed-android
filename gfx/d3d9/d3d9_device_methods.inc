@@ -35,7 +35,7 @@ case 31:{*argumentCount=3;
     auto sourceView=compressionView(args[1]),destinationView=compressionView(args[2]);
     bool sourceDxt=bool(sourceView.texture),destinationDxt=bool(destinationView.texture);
     HRESULT status=(sourceDxt||destinationDxt)?
-        copyCpuDxtTexture(source,destination,sourceView,destinationView):device->UpdateTexture(source,destination);
+        copyCpuDxtTexture(device,source,destination,sourceView,destinationView):device->UpdateTexture(source,destination);
     if(sourceDxt||destinationDxt)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
         "D3D9 UpdateTexture source=%08x fallback=%u destination=%08x fallback=%u status=%08x path=%s",
         args[1],sourceDxt?1u:0u,args[2],destinationDxt?1u:0u,uint32_t(status),
