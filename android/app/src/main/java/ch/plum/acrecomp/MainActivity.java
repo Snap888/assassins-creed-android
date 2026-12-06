@@ -565,7 +565,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         File user = userDir();
         File temp = new File(getCacheDir(), "temp");
         user.mkdirs(); temp.mkdirs();
-        status.setText("Starting AssassinsCreed_Dx9.exe ...");
+        status.setText(S.t(R.string.starting_game));
         // Report the controllers as connected from the start (handhelds have one built in):
         // the engine only looks for newly connected XInput pads now and then, so a
         // first button press on a "not yet connected" pad would be missed.
