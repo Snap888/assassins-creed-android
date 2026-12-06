@@ -72,6 +72,11 @@ static void *boot(void *arg) {
     tm_path_set_roots(g_paths[1], g_paths[2], g_paths[3]);
     char lp[1100]; snprintf(lp, sizeof lp, "%s/acrecomp.log", g_paths[2]);
     g_logfile = fopen(lp, "w");
+    if (!g_logfile) __android_log_print(ANDROID_LOG_ERROR, "ACRecomp", "cannot open runtime log %s", lp);
+    else { fprintf(g_logfile, "ACRecomp log started; game=%s; user=%s\n", g_paths[1], g_paths[2]); fflush(g_logfile); }
+    TM_INFO("runtime log: %s", lp);
+    TM_INFO("DXVK_LOG_PATH: %s", getenv("DXVK_LOG_PATH") ? getenv("DXVK_LOG_PATH") : "(unset)");
+    TM_INFO("AC_CPU_DXT: %s", getenv("AC_CPU_DXT") ? getenv("AC_CPU_DXT") : "0");
     TM_INFO("%s", acGetVulkanDriverSummary());
     TM_INFO("device RAM: %lu MB (DXVK maxAvailableMemory=%d MB, lowRamMode=%s)",
             g_ram_mb, g_dxvk_vram_mb, (g_ram_mb > 0 && g_ram_mb <= 6656) ? "on" : "off");
