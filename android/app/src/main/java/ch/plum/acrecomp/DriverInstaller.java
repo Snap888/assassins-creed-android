@@ -84,6 +84,7 @@ final class DriverInstaller {
             verifyArm64Elf(selected);
             if (!staging.renameTo(target)) throw new Exception("Cannot finalize driver installation");
             String relative = selected.getAbsolutePath().substring(staging.getAbsolutePath().length());
+            if (relative.startsWith(File.separator)) relative = relative.substring(1);
             File installedLibrary = new File(target, relative);
             String kind = selectedName.contains("freedreno") ? "Freedreno" : "Turnip";
             return new Result(true, installedLibrary.getParentFile().getAbsolutePath(), selectedName,
