@@ -189,6 +189,12 @@ JNIEXPORT jstring JNICALL Java_ch_plum_acrecomp_MainActivity_nativeDriverInfo(JN
     return (*env)->NewStringUTF(env, summary ? summary : "Vulkan driver: unavailable");
 }
 
+extern uint64_t acDxvkGpuIdleTicks(void);
+JNIEXPORT jlong JNICALL Java_ch_plum_acrecomp_MainActivity_nativeDxvkGpuIdleTicks(JNIEnv *env, jclass c) {
+    (void)env; (void)c;
+    return (jlong)acDxvkGpuIdleTicks(); /* -1 until DXVK creates a device */
+}
+
 JNIEXPORT jint JNICALL Java_ch_plum_acrecomp_MainActivity_nativePresentCount(JNIEnv *env, jclass c) {
     (void)env; (void)c;
     return (jint)tm_gfx_present_count();
