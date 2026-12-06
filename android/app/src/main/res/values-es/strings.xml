@@ -101,6 +101,8 @@
     <string name="analog_camera_sensitivity">Sensibilidad de cámara</string>
     <string name="analog_camera_deadzone">Zona muerta de cámara (%)</string>
     <string name="hud_battery_load">Corriente / carga de batería</string>
+    <string name="hud_ram">Uso de RAM</string>
+    <string name="hud_ram_value">RAM: %1$s</string>
     <string name="hud_current_value">Corriente de batería: %1$s</string>
     <string name="analog_movement_mode">Modo de movimiento</string>
     <string name="analog_camera_mode">Modo de cámara</string>
