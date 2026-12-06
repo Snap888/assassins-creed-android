@@ -329,6 +329,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         });
         frame.addView(launcher.root, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         launcher.root.setVisibility(started ? View.GONE : View.VISIBLE);
+        // Keep controls and HUD above the diagnostic overlay so the in-game menu remains reachable.
+        frame.bringChildToFront(touchPad);
+        frame.bringChildToFront(hudView);
+        frame.bringChildToFront(topTools);
         setContentView(frame);
         immersive();
         refreshLauncher();
