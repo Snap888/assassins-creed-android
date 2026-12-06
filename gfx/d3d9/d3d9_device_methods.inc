@@ -28,7 +28,7 @@ case 31:{*argumentCount=3;
     HRESULT status=device->UpdateTexture(src,dst);
     static std::atomic<uint32_t> updateTextureLogCount{0};
     uint32_t n=updateTextureLogCount.fetch_add(1,std::memory_order_relaxed);
-    if(n<256){
+    if(n<32||FAILED(status)){
         D3DSURFACE_DESC sd{},dd{};HRESULT sh=D3DERR_INVALIDCALL,dh=D3DERR_INVALIDCALL;
         if(src&&src->GetType()==D3DRTYPE_TEXTURE)sh=static_cast<IDirect3DTexture9*>(src)->GetLevelDesc(0,&sd);
         else if(src&&src->GetType()==D3DRTYPE_CUBETEXTURE)sh=static_cast<IDirect3DCubeTexture9*>(src)->GetLevelDesc(0,&sd);
