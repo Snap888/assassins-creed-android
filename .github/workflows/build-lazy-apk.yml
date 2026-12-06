@@ -1,78 +1,147 @@
-# Clean-room Lazy JIT ARM64 Android APK builder (ZERO copyrighted game files, ZERO secrets).
-#
-# Builds the clean-room Lazy JIT APK (`AssassinsCreed-Android-<ver>-lazy.apk`) containing ONLY
-# open-source engine code (Rust iced-x86 + Cranelift ARM64 JIT, custom Win32/DirectSound/XInput
-# runtime, DXVK-Native D3D9->Vulkan, and localized Android Launcher UI). Users supply their own
-# legally owned GOG Assassin's Creed: Director's Cut 1.02 folder or ZIP on device at runtime.
-name: Build Lazy JIT APK (Clean-Room)
+# Reproducible clean-room Lazy JIT Android APK build.
+# The APK contains engine/runtime code only; users import their own game copy on-device.
+name: Build Android APK (Lazy JIT)
 
 on:
   push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-lazy-apk.yml"
+      - "android/**"
+      - "jit/**"
+      - "runtime/**"
+      - "gfx/**"
+      - "tools/**"
+      - "build/**"
+      - "config/**"
+      - "third_party/**"
+      - "build.sh"
+      - "port/**"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-lazy-apk.yml"
+      - "android/**"
+      - "jit/**"
+      - "runtime/**"
+      - "gfx/**"
+      - "tools/**"
+      - "build/**"
+      - "config/**"
+      - "third_party/**"
+      - "build.sh"
+      - "port/**"
+  push:
     tags:
-      - 'v*'
+      - "v*"
   workflow_dispatch:
     inputs:
       publish_release:
-        description: 'Also publish/update a GitHub Release tag with the clean-room Lazy APK'
+        description: "Publish the clean-room APK as a GitHub Release"
         type: boolean
         required: false
         default: false
       release_tag:
-        description: 'Release tag name when publish_release=true (e.g. v0.5.0-lazy)'
+        description: "Release tag for manual publishing"
         required: false
-        default: 'v0.5.0-lazy'
+        default: "lazy-test"
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: apk-build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build-lazy-apk:
+  build:
+    name: Build and verify ARM64 APK
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
-      - name: Run clean-tree audit (zero copyrighted game bytes)
+      - name: Clean-tree and IP audit
         run: python3 tools/audit_clean_tree.py
 
-      - name: Free runner disk space
+      - name: Show runner resources
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
           df -h
+          free -h
+          docker version
 
       - name: Build clean-room Lazy JIT APK
+        env:
+          JOBS: "2"
         run: |
           chmod +x build.sh tools/build_lazy_all.sh
           ./build.sh --lazy
-          ls -lh out/*.apk out/SHA256SUMS.txt
-          cat out/SHA256SUMS.txt
+          test -s out/SHA256SUMS.txt
+          test "$(find out -maxdepth 1 -type f -name 'AssassinsCreed-Android-*-lazy.apk' | wc -l)" -eq 1
 
-      - name: Upload Lazy JIT APK artifact
+      - name: Verify APK archive and native ARM64 payload
+        run: |
+          APK="$(find out -maxdepth 1 -type f -name 'AssassinsCreed-Android-*-lazy.apk' -print -quit)"
+          test -n "$APK"
+          unzip -t "$APK"
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libacrecomp.so'
+          unzip -l "$APK" | grep -q 'AndroidManifest.xml'
+          docker run --rm --entrypoint sh -v "$PWD:/w" ac-build -c \
+            "/sdk/build-tools/35.0.0/zipalign -c -v 4 /w/$APK && /sdk/build-tools/35.0.0/apksigner verify --verbose /w/$APK"
+          (cd out && sha256sum -c SHA256SUMS.txt)
+          {
+            echo "## APK build"
+            echo ""
+            echo "- File: $(basename "$APK")"
+            echo "- Size: $(du -h "$APK" | cut -f1)"
+            echo "- SHA-256: $(sha256sum "$APK" | cut -d' ' -f1)"
+            echo "- Archive: valid"
+            echo "- ARM64 native library: present"
+            echo "- Zipalign: passed"
+            echo "- APK signature: verified"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK and checksum
         uses: actions/upload-artifact@v4
         with:
           name: assassins-creed-android-lazy-apk
           path: |
             out/AssassinsCreed-Android-*-lazy.apk
             out/SHA256SUMS.txt
+          if-no-files-found: error
           retention-days: 30
 
-      - name: Publish Clean-Room Lazy JIT Release
-        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.publish_release == 'true'
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified APK
+        uses: actions/download-artifact@v4
+        with:
+          name: assassins-creed-android-lazy-apk
+          path: release
+
+      - name: Publish release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}
         run: |
-          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            TAG="${{ github.ref_name }}"
+          set -euo pipefail
+          APK="$(find release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          test -s release/SHA256SUMS.txt
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$APK" release/SHA256SUMS.txt --clobber
           else
-            TAG="${{ github.event.inputs.release_tag || 'v0.5.0-lazy' }}"
-          fi
-          APK=$(ls out/AssassinsCreed-Android-*-lazy.apk | head -n 1)
-          NOTES="Clean-room **Lazy JIT Edition** (~25 MB, zero copyrighted game files, no PC build required). Install on ARM64 Android, import your legally owned **GOG Assassin's Creed: Director's Cut 1.02** folder or ZIP in the launcher, and play — x86 code from \`AssassinsCreed_Dx9.exe\` and \`binkw32.dll\` compiles on-device via Cranelift ARM64 JIT into a persistent cache."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" out/SHA256SUMS.txt --clobber
-          else
-            gh release create "$TAG" "$APK" out/SHA256SUMS.txt \
-              --title "Assassin's Creed Android — Lazy JIT ($TAG)" \
-              --notes "$NOTES"
+            gh release create "$RELEASE_TAG" "$APK" release/SHA256SUMS.txt \
+              --title "Assassin's Creed Android — Lazy JIT $RELEASE_TAG" \
+              --notes "Clean-room ARM64 Android APK. Contains no copyrighted game data or recompiled game code. Import your own legally acquired game copy in the app."
           fi
