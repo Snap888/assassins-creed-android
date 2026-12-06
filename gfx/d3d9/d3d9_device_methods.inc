@@ -22,12 +22,24 @@ case 27:{*argumentCount=7;IDirect3DIndexBuffer9* object5=nullptr;if(args[6])thro
 case 28:{*argumentCount=9;IDirect3DSurface9* object7=nullptr;if(args[8])throw std::runtime_error("D3D9 shared resource handles pending");HRESULT status=device->CreateRenderTarget(static_cast<UINT>(args[1]),static_cast<UINT>(args[2]),static_cast<D3DFORMAT>(args[3]),static_cast<D3DMULTISAMPLE_TYPE>(args[4]),static_cast<DWORD>(args[5]),static_cast<WINBOOL>(args[6]),args[7]?&object7:nullptr,nullptr);if(args[7])write(args[7],SUCCEEDED(status)?wrap(object7,Kind::Surface):0);return status;}
 case 29:{*argumentCount=9;IDirect3DSurface9* object7=nullptr;if(args[8])throw std::runtime_error("D3D9 shared resource handles pending");HRESULT status=device->CreateDepthStencilSurface(static_cast<UINT>(args[1]),static_cast<UINT>(args[2]),static_cast<D3DFORMAT>(args[3]),static_cast<D3DMULTISAMPLE_TYPE>(args[4]),static_cast<DWORD>(args[5]),static_cast<WINBOOL>(args[6]),args[7]?&object7:nullptr,nullptr);if(args[7])write(args[7],SUCCEEDED(status)?wrap(object7,Kind::Surface):0);return status;}
 case 30:{*argumentCount=5;
-    bool sourceDxt=objects.at(args[1]).compressed.texture!=nullptr;
-    bool destinationDxt=objects.at(args[3]).compressed.texture!=nullptr;
-    HRESULT status=device->UpdateSurface(nativeObject<IDirect3DSurface9>(args[1]),static_cast<const RECT*>(pointer(args[2])),nativeObject<IDirect3DSurface9>(args[3]),static_cast<const POINT*>(pointer(args[4])));
-    if(sourceDxt||destinationDxt)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
-        "D3D9 UpdateSurface source=%08x fallback=%u destination=%08x fallback=%u status=%08x",
-        args[1],sourceDxt?1u:0u,args[3],destinationDxt?1u:0u,uint32_t(status));
+    auto source=nativeObject<IDirect3DSurface9>(args[1]);
+    auto destination=nativeObject<IDirect3DSurface9>(args[3]);
+    auto sourceView=compressionView(args[1]),destinationView=compressionView(args[3]);
+    bool sourceDxt=bool(sourceView.texture),destinationDxt=bool(destinationView.texture);
+    // Fallback surfaces are physically RGBA8. UpdateSurface must operate on that
+    // decoded backing; invalidate the compressed mirror afterwards so a later
+    // UpdateTexture cannot copy stale/zero DXT blocks over the updated pixels.
+    HRESULT status=device->UpdateSurface(source,static_cast<const RECT*>(pointer(args[2])),
+                                         destination,static_cast<const POINT*>(pointer(args[4])));
+    if(SUCCEEDED(status)&&destinationDxt)
+        destinationView.texture->invalidate(destinationView.face,destinationView.level);
+    if(sourceDxt||destinationDxt){
+        D3DSURFACE_DESC sd{},dd{};source->GetDesc(&sd);destination->GetDesc(&dd);
+        NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+            "D3D9 UpdateSurface source=%08x fallback=%u fmt=%08x destination=%08x fallback=%u fmt=%08x status=%08x shadow=%s",
+            args[1],sourceDxt?1u:0u,unsigned(sd.Format),args[3],destinationDxt?1u:0u,unsigned(dd.Format),
+            uint32_t(status),SUCCEEDED(status)&&destinationDxt?"invalidated":"unchanged");
+    }
     return status;}
 case 31:{*argumentCount=3;
     auto source=nativeObject<IDirect3DBaseTexture9>(args[1]);
