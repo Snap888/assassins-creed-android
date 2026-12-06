@@ -59,4 +59,5 @@
     <string name="driver_zip_hint">"ZIP должен содержать ARM64-библиотеку libvulkan_freedreno.so или libvulkan_turnip.so и необходимые зависимости."</string>
     <string name="driver_installed">"Драйвер %1$s для ARM64 установлен. Перезапустите игру, чтобы применить его."</string>
     <string name="driver_install_failed">"Не удалось установить драйвер: %1$s"</string>
+    <string name="starting_game">"Запуск AssassinsCreed_Dx9.exe …"</string>
 </resources>
