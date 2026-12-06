@@ -230,6 +230,12 @@ JNIEXPORT void JNICALL Java_ch_plum_acrecomp_MainActivity_nativeMouse(JNIEnv *en
     tm_input_mouse(nx, ny, buttons, wheel);
 }
 
+void tm_input_mouse_relative(int dx, int dy);
+JNIEXPORT void JNICALL Java_ch_plum_acrecomp_MainActivity_nativeMouseRelative(JNIEnv *env, jclass c, jint dx, jint dy) {
+    (void)env; (void)c;
+    tm_input_mouse_relative(dx, dy);
+}
+
 JNIEXPORT void JNICALL Java_ch_plum_acrecomp_MainActivity_nativeKey(JNIEnv *env, jclass c, jint vk, jboolean down) {
     (void)env; (void)c;
     tm_input_key(vk, down ? 1 : 0);
