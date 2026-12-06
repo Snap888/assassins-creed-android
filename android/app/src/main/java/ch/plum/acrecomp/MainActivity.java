@@ -847,7 +847,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             android.os.BatteryManager bm = (android.os.BatteryManager) getSystemService(BATTERY_SERVICE);
             if (bm == null) return "N/A";
             long ua = bm.getLongProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
-            if (ua == Long.MIN_VALUE || ua == 0L) return "N/A";
+            if (ua == Long.MIN_VALUE) return "N/A";
             Intent i = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             int state = i == null ? -1 : i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
             boolean charging = state == android.os.BatteryManager.BATTERY_STATUS_CHARGING
