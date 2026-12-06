@@ -52,11 +52,9 @@
     <string name="btn_copy_log">"COPIER LE JOURNAL (100 LIGNES)"</string>
     <string name="jit_cleared">"Cache JIT vidé (%1$d fichier(s) supprimé(s))."</string>
     <string name="log_copied">"100 dernières lignes copiées dans le presse-papiers."</string>
-x => [
-  ["set_lang_vals",x.names],
-  ["btn_install_driver",x.button],
-  ["driver_zip_hint",x.hint],
-  ["driver_installed",x.ok],
-  ["driver_install_failed",x.fail]
-].map(([k,v])=>`    <string name="${k}">"${v.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}"</string>`).join("\n")
+    <string name="set_lang_vals">"English|Deutsch|Français|Italiano|Español|Русский"</string>
+    <string name="btn_install_driver">"INSTALLER UN PILOTE DEPUIS UN ZIP"</string>
+    <string name="driver_zip_hint">"Le ZIP doit contenir libvulkan_freedreno.so ou libvulkan_turnip.so ARM64 et ses bibliothèques nécessaires."</string>
+    <string name="driver_installed">"Pilote %1$s ARM64 installé. Redémarrez le jeu pour l'utiliser."</string>
+    <string name="driver_install_failed">"Échec de l'installation du pilote : %1$s"</string>
 </resources>
