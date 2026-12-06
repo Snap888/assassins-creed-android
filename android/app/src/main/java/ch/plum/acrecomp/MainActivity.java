@@ -2,15 +2,18 @@ package ch.plum.acrecomp;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ContentValues;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.provider.OpenableColumns;
+import android.provider.MediaStore;
 import android.view.Gravity;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Environment;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
@@ -30,10 +33,14 @@ import android.widget.TextView;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
+import java.io.OutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Host activity for the statically recompiled AssassinsCreed_Dx9.exe.
@@ -79,6 +86,18 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private volatile GameImporter importer;
     static final int REQ_TREE = 11, REQ_ZIP = 12, REQ_DRIVER_ZIP = 13;
     private final Handler ui = new Handler(Looper.getMainLooper());
+    // Export live native/DXVK logs to the public Downloads collection (Android 10+ scoped storage).
+    private final Map<String, Uri> diagnosticUris = new HashMap<>();
+    private String diagnosticSession;
+    private static final long DIAGNOSTIC_EXPORT_INTERVAL_MS = 15000L;
+    private static final long DIAGNOSTIC_MAX_FILE_BYTES = 16L * 1024L * 1024L;
+    private final Runnable diagnosticExport = new Runnable() {
+        @Override public void run() {
+            if (!started) return;
+            exportDiagnosticLogs();
+            ui.postDelayed(this, DIAGNOSTIC_EXPORT_INTERVAL_MS);
+        }
+    };
     private static boolean started;      // the game runs once per process, whatever happens to the activity
     private boolean surfaceReady, startPending, overlayPinned, resumed;
 
@@ -660,8 +679,70 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         // the engine only looks for newly connected XInput pads now and then, so a
         // first button press on a "not yet connected" pad would be missed.
         assignPads();
+        startDiagnosticExport();
         nativeStart(new File(gameDir(), "AssassinsCreed_Dx9.exe").getAbsolutePath(), gameDir().getAbsolutePath(),
                 user.getAbsolutePath(), temp.getAbsolutePath());
+    }
+
+    /**
+     * Creates one public Downloads/AssassinsCreedLogs file per runtime log and refreshes
+     * each snapshot while the game runs. MediaStore works with scoped storage: no broad
+     * storage permission, root, or manual file picker is required.
+     */
+    private void startDiagnosticExport() {
+        diagnosticSession = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US)
+                .format(new java.util.Date());
+        diagnosticUris.clear();
+        exportDiagnosticLogs();
+        ui.removeCallbacks(diagnosticExport);
+        ui.postDelayed(diagnosticExport, DIAGNOSTIC_EXPORT_INTERVAL_MS);
+    }
+
+    private void exportDiagnosticLogs() {
+        File dir = userDir();
+        File[] files = dir.listFiles((d, name) ->
+                name.endsWith(".log") || name.equals("dxvk-ac.conf"));
+        if (files == null) return;
+        for (File source : files) {
+            if (!source.isFile() || source.length() <= 0) continue;
+            try {
+                Uri target = diagnosticUris.get(source.getName());
+                if (target == null) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.MediaColumns.DISPLAY_NAME,
+                            "ACRecomp_" + diagnosticSession + "_" + source.getName());
+                    values.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+                    values.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                            Environment.DIRECTORY_DOWNLOADS + "/AssassinsCreedLogs");
+                    target = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (target == null) continue;
+                    diagnosticUris.put(source.getName(), target);
+                }
+                // DXVK logs can grow during long sessions; retain the newest 16 MiB per file.
+                long length = Math.min(source.length(), DIAGNOSTIC_MAX_FILE_BYTES);
+                long offset = source.length() - length;
+                try (FileInputStream in = new FileInputStream(source);
+                     OutputStream out = getContentResolver().openOutputStream(target, "wt")) {
+                    if (out == null) continue;
+                    long skipped = 0;
+                    while (skipped < offset) {
+                        long n = in.skip(offset - skipped);
+                        if (n <= 0) break;
+                        skipped += n;
+                    }
+                    byte[] buffer = new byte[64 * 1024];
+                    int n;
+                    long remaining = length;
+                    while (remaining > 0 && (n = in.read(buffer, 0, (int)Math.min(buffer.length, remaining))) > 0) {
+                        out.write(buffer, 0, n);
+                        remaining -= n;
+                    }
+                    out.flush();
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Could not export diagnostic log " + source.getName(), e);
+            }
+        }
     }
 
     void poll() {
