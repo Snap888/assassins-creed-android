@@ -228,7 +228,9 @@ static uint32_t open_file(const char *winpath, uint32_t access, uint32_t disp, u
     f->overlapped = (attrs & 0x40000000u) != 0;      /* FILE_FLAG_OVERLAPPED: no file pointer, offsets in OVERLAPPED */
     snprintf(f->path, sizeof f->path, "%s", host);
     uint32_t h = tm_handle_new(&f->o);
-    TM_INFO("CreateFile(%s, acc %X, disp %u%s) -> %08X", winpath, access, disp, f->overlapped ? ", overlapped" : "", h);
+    /* Successful file opens are extremely frequent during streaming. Keep them out of
+     * the normal log; TM_FS_LOG=1 opts into the detailed filesystem trace. */
+    if (fs_log()) TM_INFO("fs: CreateFile(%s, acc %X, disp %u%s) -> %08X", winpath, access, disp, f->overlapped ? ", overlapped" : "", h);
     tm_set_last_error((existed && (disp == 2 || disp == 4)) ? 183 : 0);
     return h;
 }
