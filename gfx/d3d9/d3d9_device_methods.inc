@@ -101,7 +101,25 @@ case 61:{*argumentCount=2;IDirect3DStateBlock9* object1=nullptr;HRESULT status=d
 case 62:{*argumentCount=2;return device->SetClipStatus(static_cast<const D3DCLIPSTATUS9*>(pointer(args[1])));}
 case 63:{*argumentCount=2;return device->GetClipStatus(static_cast<D3DCLIPSTATUS9*>(pointer(args[1])));}
 case 64:{*argumentCount=3;IDirect3DBaseTexture9* object2=nullptr;HRESULT status=device->GetTexture(static_cast<DWORD>(args[1]),args[2]?&object2:nullptr);if(args[2])write(args[2],SUCCEEDED(status)?wrapTexture(object2):0);return status;}
-case 65:{*argumentCount=3;return device->SetTexture(static_cast<DWORD>(args[1]),nativeObject<IDirect3DBaseTexture9>(args[2]));}
+case 65:{*argumentCount=3;
+    auto texture=nativeObject<IDirect3DBaseTexture9>(args[2]);
+    auto view=compressionView(args[2]);
+    HRESULT status=device->SetTexture(static_cast<DWORD>(args[1]),texture);
+    if(view.texture){
+        static std::atomic<uint32_t> dxtBindLogCount{0};
+        uint32_t n=dxtBindLogCount.fetch_add(1,std::memory_order_relaxed);
+        if(n<160){
+            D3DSURFACE_DESC desc{};HRESULT descStatus=D3DERR_INVALIDCALL;
+            if(texture->GetType()==D3DRTYPE_TEXTURE)descStatus=static_cast<IDirect3DTexture9*>(texture)->GetLevelDesc(0,&desc);
+            else if(texture->GetType()==D3DRTYPE_CUBETEXTURE)descStatus=static_cast<IDirect3DCubeTexture9*>(texture)->GetLevelDesc(0,&desc);
+            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+                "D3D9 SetTexture stage=%u object=%08x type=%u originalFormat=%08x nativeFormat=%08x levels=%u validMips=%u descStatus=%08x bindStatus=%08x",
+                args[1],args[2],unsigned(texture->GetType()),view.texture->format,
+                SUCCEEDED(descStatus)?unsigned(desc.Format):0u,texture->GetLevelCount(),
+                view.texture->validCount(),uint32_t(descStatus),uint32_t(status));
+        }
+    }
+    return status;}
 case 66:{*argumentCount=4;return device->GetTextureStageState(static_cast<DWORD>(args[1]),static_cast<D3DTEXTURESTAGESTATETYPE>(args[2]),static_cast<DWORD*>(pointer(args[3])));}
 case 67:{*argumentCount=4;return device->SetTextureStageState(static_cast<DWORD>(args[1]),static_cast<D3DTEXTURESTAGESTATETYPE>(args[2]),static_cast<DWORD>(args[3]));}
 case 68:{*argumentCount=4;return device->GetSamplerState(static_cast<DWORD>(args[1]),static_cast<D3DSAMPLERSTATETYPE>(args[2]),static_cast<DWORD*>(pointer(args[3])));}
