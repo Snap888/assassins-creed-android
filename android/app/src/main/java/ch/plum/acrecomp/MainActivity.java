@@ -688,7 +688,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private boolean hudEnabled(int i) { return prefs.getBoolean(HUD_KEYS[i], i == 0); }
 
     private void showOverlaySettings() {
-        new android.app.AlertDialog.Builder(this).setTitle(R.string.overlay_settings)
+        new android.app.AlertDialog.Builder(this).setTitle(S.t(R.string.overlay_settings))
                 .setItems(new String[] { S.t(R.string.overlay_editor), S.t(R.string.overlay_hud),
                         S.t(R.string.overlay_analog), S.t(R.string.menu_exit_game) }, (d, which) -> {
                     if (which == 0) showTouchEditor();
