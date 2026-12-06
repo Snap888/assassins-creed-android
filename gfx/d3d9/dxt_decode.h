@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <algorithm>
 #include <vector>
 #include <stdexcept>
 #include <cstring>
