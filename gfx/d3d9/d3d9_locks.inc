@@ -22,6 +22,12 @@ HRESULT lockPixels(uint32_t address,uint32_t subresource,const D3DSURFACE_DESC& 
                    const D3DLOCKED_RECT& native,const RECT* rect,uint32_t flags,uint32_t output){
     uint32_t width=rect?rect->right-rect->left:desc.Width,height=rect?rect->bottom-rect->top:desc.Height;
     auto view=compressionView(address);
+    if(blockCompressed(desc.Format)||view.texture){
+        static std::atomic<uint32_t> dxtLockLogCount{0};
+        uint32_t n=dxtLockLogCount.fetch_add(1,std::memory_order_relaxed);
+        if(n<64)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 DXT Lock object=%08x subresource=%u format=%08x size=%ux%u pitch=%d flags=%08x fallback=%u",
+            address,subresource,unsigned(view.texture?view.texture->format:desc.Format),desc.Width,desc.Height,native.Pitch,flags,view.texture?1u:0u);
+    }
     if(view.texture){
         if(subresource){view.level=subresource%32;view.face=subresource/32;}
         auto& texture=*view.texture;uint32_t fullWidth=texture.mipWidth(view.level),fullHeight=texture.mipHeight(view.level);
