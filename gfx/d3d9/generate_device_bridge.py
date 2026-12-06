@@ -64,7 +64,7 @@ for slot, (result, name, ordinary, parameters) in enumerate(methods):
     }
     return status;}
 """)
-        output.append("\\n")
+        output.append("\n")
         continue
     output.append(f"case {slot}:{{*argumentCount={len(parameters)+1};" + "".join(setup))
     invocation = f"device->{name}({','.join(call)})"
