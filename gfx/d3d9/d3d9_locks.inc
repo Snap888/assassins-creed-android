@@ -110,19 +110,23 @@ void releaseLock(uint32_t address,uint32_t subresource){auto lock=resourceLocks.
 HRESULT lockTexture(uint32_t address,uint32_t level,uint32_t output,const RECT* rect,uint32_t flags){
     if(!output||resourceLocks.count(lockKey(address,level)))return D3DERR_INVALIDCALL;
     auto texture=nativeObject<IDirect3DTexture9>(address);D3DSURFACE_DESC desc{};HRESULT status=texture->GetLevelDesc(level,&desc);if(FAILED(status))return status;
-    D3DLOCKED_RECT lock{};status=texture->LockRect(level,&lock,rect,flags);if(FAILED(status))return status;
+    D3DLOCKED_RECT lock{};status=texture->LockRect(level,&lock,rect,flags);
+    if(FAILED(status)){if(blockCompressed(desc.Format)||compressionView(address).texture)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","DXT LockRect failed object=%08x level=%u size=%ux%u format=%08x result=%08x",address,level,desc.Width,desc.Height,unsigned(desc.Format),uint32_t(status));return status;}
     return lockPixels(address,level,desc,lock,rect,flags,output);
 }
 HRESULT lockCube(uint32_t address,uint32_t face,uint32_t level,uint32_t output,const RECT* rect,uint32_t flags){
     uint32_t subresource=face*32+level;if(!output||resourceLocks.count(lockKey(address,subresource)))return D3DERR_INVALIDCALL;
     auto texture=nativeObject<IDirect3DCubeTexture9>(address);D3DSURFACE_DESC desc{};HRESULT status=texture->GetLevelDesc(level,&desc);if(FAILED(status))return status;
-    D3DLOCKED_RECT lock{};status=texture->LockRect(static_cast<D3DCUBEMAP_FACES>(face),level,&lock,rect,flags);if(FAILED(status))return status;
+    D3DLOCKED_RECT lock{};status=texture->LockRect(static_cast<D3DCUBEMAP_FACES>(face),level,&lock,rect,flags);
+    if(FAILED(status)){if(blockCompressed(desc.Format)||compressionView(address).texture)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","DXT Cube LockRect failed object=%08x face=%u level=%u size=%ux%u format=%08x result=%08x",address,face,level,desc.Width,desc.Height,unsigned(desc.Format),uint32_t(status));return status;}
     return lockPixels(address,subresource,desc,lock,rect,flags,output);
 }
 HRESULT lockSurface(uint32_t address,uint32_t output,const RECT* rect,uint32_t flags){
     if(!output||resourceLocks.count(lockKey(address,0)))return D3DERR_INVALIDCALL;
     auto surface=nativeObject<IDirect3DSurface9>(address);D3DSURFACE_DESC desc{};HRESULT status=surface->GetDesc(&desc);if(FAILED(status))return status;
-    D3DLOCKED_RECT lock{};status=surface->LockRect(&lock,rect,flags);if(FAILED(status))return status;return lockPixels(address,0,desc,lock,rect,flags,output);
+    D3DLOCKED_RECT lock{};status=surface->LockRect(&lock,rect,flags);
+    if(FAILED(status)){if(blockCompressed(desc.Format)||compressionView(address).texture)NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","DXT Surface LockRect failed object=%08x size=%ux%u format=%08x result=%08x",address,desc.Width,desc.Height,unsigned(desc.Format),uint32_t(status));return status;}
+    return lockPixels(address,0,desc,lock,rect,flags,output);
 }
 template<class Buffer,class Desc>HRESULT lockBuffer(uint32_t address,uint32_t offset,uint32_t size,uint32_t output,uint32_t flags){
     if(!output||resourceLocks.count(lockKey(address,0)))return D3DERR_INVALIDCALL;
