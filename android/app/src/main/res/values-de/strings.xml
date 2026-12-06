@@ -52,11 +52,9 @@
     <string name="imp_done">"Spieldaten importiert: %1$d Dateien, %2$.1f GB."</string>
     <string name="touch_high">"HOCH"</string>
     <string name="touch_lock">"ZIEL"</string>
-x => [
-  ["set_lang_vals",x.names],
-  ["btn_install_driver",x.button],
-  ["driver_zip_hint",x.hint],
-  ["driver_installed",x.ok],
-  ["driver_install_failed",x.fail]
-].map(([k,v])=>`    <string name="${k}">"${v.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}"</string>`).join("\n")
+    <string name="set_lang_vals">"English|Deutsch|Français|Italiano|Español|Русский"</string>
+    <string name="btn_install_driver">"TREIBER AUS ZIP INSTALLIEREN"</string>
+    <string name="driver_zip_hint">"Das ZIP muss libvulkan_freedreno.so oder libvulkan_turnip.so für ARM64 sowie benötigte Bibliotheken enthalten."</string>
+    <string name="driver_installed">"%1$s-ARM64-Treiber installiert. Starte das Spiel neu, um ihn zu verwenden."</string>
+    <string name="driver_install_failed">"Treiberinstallation fehlgeschlagen: %1$s"</string>
 </resources>
