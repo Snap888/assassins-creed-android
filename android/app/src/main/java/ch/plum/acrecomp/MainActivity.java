@@ -2,6 +2,8 @@ package ch.plum.acrecomp;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ContentValues;
+import android.content.ContentResolver;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -13,6 +15,9 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.os.Environment;
+import android.os.Build;
+import android.provider.MediaStore;
 import android.util.Log;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -30,6 +35,9 @@ import android.widget.TextView;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
+import java.io.OutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
@@ -80,6 +88,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private static boolean started;      // the game runs once per process, whatever happens to the activity
     private boolean surfaceReady, startPending, overlayPinned, resumed;
+    private long lastLogExportMs;
+    private volatile boolean logExportInProgress;
+    private boolean logExportWarned;
 
     // Touch = mouse cursor (see onCreate): delayed press, minimum hold
     private float touchX, touchY;
@@ -468,6 +479,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     @Override protected void onPause() {
         resumed = false;
         if (started) nativePause(true);      // returns when no frame is being presented any more
+        exportLogsToDownloads(true);
         super.onPause();
     }
     @Override protected void onResume() {
@@ -475,6 +487,68 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         resumed = true;
         immersive();
         if (started && surfaceReady) nativePause(false);
+    }
+
+    /** Mirror native, stderr and DXVK logs into Downloads without blocking the render/UI thread.
+     * The private source files remain the canonical logs; MediaStore exposes one stable copy per name. */
+    private void exportLogsToDownloads(boolean force) {
+        if (Build.VERSION.SDK_INT < 29) return;
+        long now = SystemClock.elapsedRealtime();
+        if (!force && now - lastLogExportMs < 10000) return;
+        lastLogExportMs = now;
+        if (logExportInProgress) return;
+        logExportInProgress = true;
+        Thread worker = new Thread(() -> {
+            try { exportLogsToDownloadsNow(); }
+            finally { logExportInProgress = false; }
+        }, "ACLogExport");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void exportLogsToDownloadsNow() {
+        File dir = userDir();
+        File[] logs = dir.listFiles((d, name) -> name != null && name.toLowerCase(java.util.Locale.ROOT).endsWith(".log"));
+        if (logs == null || logs.length == 0) return;
+        ContentResolver resolver = getContentResolver();
+        Uri collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        String relativePath = Environment.DIRECTORY_DOWNLOADS + "/AssassinsCreedLogs/";
+        for (File source : logs) {
+            Uri target = null;
+            try {
+                try (Cursor cursor = resolver.query(collection, new String[]{MediaStore.Downloads._ID},
+                        MediaStore.Downloads.DISPLAY_NAME + "=? AND " + MediaStore.Downloads.RELATIVE_PATH + "=?",
+                        new String[]{source.getName(), relativePath}, null)) {
+                    if (cursor != null && cursor.moveToFirst())
+                        target = Uri.withAppendedPath(collection, cursor.getString(0));
+                }
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Downloads.IS_PENDING, 1);
+                if (target == null) {
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, source.getName());
+                    values.put(MediaStore.Downloads.MIME_TYPE, "text/plain");
+                    values.put(MediaStore.Downloads.RELATIVE_PATH, relativePath);
+                    target = resolver.insert(collection, values);
+                } else {
+                    resolver.update(target, values, null, null);
+                }
+                if (target == null) throw new IOException("MediaStore insert returned null");
+                try (InputStream in = new FileInputStream(source); OutputStream out = resolver.openOutputStream(target, "wt")) {
+                    if (out == null) throw new IOException("MediaStore output stream unavailable");
+                    byte[] buffer = new byte[32768]; int count;
+                    while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                    out.flush();
+                }
+                ContentValues ready = new ContentValues();
+                ready.put(MediaStore.Downloads.IS_PENDING, 0);
+                resolver.update(target, ready, null, null);
+            } catch (Exception e) {
+                if (!logExportWarned) {
+                    logExportWarned = true;
+                    Log.e(TAG, "Cannot export logs to Download/AssassinsCreedLogs", e);
+                }
+            }
+        }
     }
 
     // ---- game files ------------------------------------------------------------
@@ -663,6 +737,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     void poll() {
         ui.postDelayed(() -> {
             if (started) {
+                exportLogsToDownloads(false);
                 String s = nativeStatus();
                 if (nativeIsLazyJit() && nativePresentCount() == 0) {
                     long[] st = nativeJitStats();

@@ -26,6 +26,7 @@ static char g_tail[TAIL_LINES][256];
 static int g_tail_n;
 static char g_paths[4][1024];
 static FILE *g_logfile;
+static unsigned g_log_lines_since_flush;
 
 static void log_sink(int level, const char *line) {
     int prio = level == TM_LOG_ERR ? ANDROID_LOG_ERROR : level == TM_LOG_WARN ? ANDROID_LOG_WARN : ANDROID_LOG_INFO;
@@ -33,7 +34,13 @@ static void log_sink(int level, const char *line) {
     pthread_mutex_lock(&g_mu);
     snprintf(g_tail[g_tail_n % TAIL_LINES], 256, "%s", line);
     g_tail_n++;
-    if (g_logfile) { fprintf(g_logfile, "[%u] %s\n", tm_thread_id(), line); fflush(g_logfile); }
+    if (g_logfile) {
+        fprintf(g_logfile, "[%u] %s\n", tm_thread_id(), line);
+        if (level == TM_LOG_ERR || level == TM_LOG_WARN || ++g_log_lines_since_flush >= 32) {
+            fflush(g_logfile);
+            g_log_lines_since_flush = 0;
+        }
+    }
     pthread_mutex_unlock(&g_mu);
 }
 static void status_sink(const char *line) {
@@ -72,10 +79,17 @@ static void *boot(void *arg) {
     tm_path_set_roots(g_paths[1], g_paths[2], g_paths[3]);
     char lp[1100]; snprintf(lp, sizeof lp, "%s/acrecomp.log", g_paths[2]);
     g_logfile = fopen(lp, "w");
+    if (g_logfile) setvbuf(g_logfile, NULL, _IOFBF, 64 * 1024);
+    if (!g_logfile) __android_log_print(ANDROID_LOG_ERROR, "ACRecomp", "cannot open runtime log %s", lp);
+    else { fprintf(g_logfile, "ACRecomp log started; game=%s; user=%s\n", g_paths[1], g_paths[2]); fflush(g_logfile); }
+    TM_INFO("runtime log: %s", lp);
+    TM_INFO("DXVK_LOG_PATH: %s", getenv("DXVK_LOG_PATH") ? getenv("DXVK_LOG_PATH") : "(unset)");
+    TM_INFO("AC_CPU_DXT: %s", getenv("AC_CPU_DXT") ? getenv("AC_CPU_DXT") : "0");
     TM_INFO("%s", acGetVulkanDriverSummary());
     TM_INFO("device RAM: %lu MB (DXVK maxAvailableMemory=%d MB, lowRamMode=%s)",
             g_ram_mb, g_dxvk_vram_mb, (g_ram_mb > 0 && g_ram_mb <= 6656) ? "on" : "off");
     int r = tm_run(g_paths[0]);
+    if (g_logfile) fflush(g_logfile);
     tm_status("Guest entry returned %d", r);
     return NULL;
 }

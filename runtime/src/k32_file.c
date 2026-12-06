@@ -228,7 +228,9 @@ static uint32_t open_file(const char *winpath, uint32_t access, uint32_t disp, u
     f->overlapped = (attrs & 0x40000000u) != 0;      /* FILE_FLAG_OVERLAPPED: no file pointer, offsets in OVERLAPPED */
     snprintf(f->path, sizeof f->path, "%s", host);
     uint32_t h = tm_handle_new(&f->o);
-    TM_INFO("CreateFile(%s, acc %X, disp %u%s) -> %08X", winpath, access, disp, f->overlapped ? ", overlapped" : "", h);
+    /* Successful file opens are extremely frequent during streaming. Keep them out of
+     * the normal log; TM_FS_LOG=1 opts into the detailed filesystem trace. */
+    if (fs_log()) TM_INFO("fs: CreateFile(%s, acc %X, disp %u%s) -> %08X", winpath, access, disp, f->overlapped ? ", overlapped" : "", h);
     tm_set_last_error((existed && (disp == 2 || disp == 4)) ? 183 : 0);
     return h;
 }
@@ -255,6 +257,15 @@ static void ov_complete(uint32_t ov, uint32_t status, uint32_t bytes) {
     tm_object *o = ev ? tm_handle_get(ev, TMO_EVENT) : NULL;
     if (o) { tm_sync_lock(); o->signaled = 1; tm_sync_wake(o); tm_sync_unlock(); }
 }
+static void trace_forge_read(const tm_file *f, uint64_t offset, uint32_t requested, ssize_t got, int error, int overlapped) {
+    if (!f || !strcasestr(f->path, ".forge")) return;
+    static unsigned count;
+    unsigned n = __sync_fetch_and_add(&count, 1);
+    if (n < 24 || got < 0 || (uint64_t)got < requested)
+        TM_INFO("forge read #%u file=%s offset=%llu requested=%u got=%lld mode=%s errno=%d",
+                n, f->path, (unsigned long long)offset, requested, (long long)got,
+                overlapped ? "overlapped" : "sequential", error);
+}
 static void shim_ReadFile(void) {
     uint32_t h = ARG(0), buf = ARG(1), n = ARG(2), got = ARG(3), ov = ARG(4);
     tm_file *f = getf(h);
@@ -262,6 +273,8 @@ static void shim_ReadFile(void) {
     if (ov) {
         off_t off = (off_t)(((uint64_t)rd32(ov + 12) << 32) | rd32(ov + 8));
         ssize_t r = pread(f->fd, G2H(buf), n, off);
+        int read_error = r < 0 ? errno : 0;
+        trace_forge_read(f, (uint64_t)off, n, r, read_error, 1);
         if (r < 0) { if (got) wr32(got, 0); ov_complete(ov, 0xC0000185u, 0); tm_set_last_error(win_err(errno)); RET(0, 5); }
         if (!f->overlapped) lseek(f->fd, off + r, SEEK_SET);
         if (got) wr32(got, (uint32_t)r);
@@ -270,7 +283,10 @@ static void shim_ReadFile(void) {
         RET(1, 5);
     }
     uint64_t t0 = tm_diag_on() ? tm_now_ns() : 0;
+    off_t read_offset = (f && strcasestr(f->path, ".forge")) ? lseek(f->fd, 0, SEEK_CUR) : -1;
     ssize_t r = read(f->fd, G2H(buf), n);
+    int read_error = r < 0 ? errno : 0;
+    trace_forge_read(f, read_offset < 0 ? 0 : (uint64_t)read_offset, n, r, read_error, 0);
     if (t0) tm_diag_add(1, tm_now_ns() - t0);
     if (r < 0) { if (got) wr32(got, 0); tm_set_last_error(win_err(errno)); RET(0, 5); }
     if (got) wr32(got, (uint32_t)r);

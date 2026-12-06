@@ -45,6 +45,27 @@ for slot, (result, name, ordinary, parameters) in enumerate(methods):
             call.append(f"floatValue({argument})")
         else:
             call.append(f"static_cast<{type_name}>({argument})")
+    if name == "UpdateTexture":
+        output.append("""case 31:{*argumentCount=3;
+    auto src=nativeObject<IDirect3DBaseTexture9>(args[1]);
+    auto dst=nativeObject<IDirect3DBaseTexture9>(args[2]);
+    HRESULT status=device->UpdateTexture(src,dst);
+    static std::atomic<uint32_t> updateTextureLogCount{0};
+    uint32_t n=updateTextureLogCount.fetch_add(1,std::memory_order_relaxed);
+    if(n<256){
+        D3DSURFACE_DESC sd{},dd{};HRESULT sh=D3DERR_INVALIDCALL,dh=D3DERR_INVALIDCALL;
+        if(src&&src->GetType()==D3DRTYPE_TEXTURE)sh=static_cast<IDirect3DTexture9*>(src)->GetLevelDesc(0,&sd);
+        else if(src&&src->GetType()==D3DRTYPE_CUBETEXTURE)sh=static_cast<IDirect3DCubeTexture9*>(src)->GetLevelDesc(0,&sd);
+        if(dst&&dst->GetType()==D3DRTYPE_TEXTURE)dh=static_cast<IDirect3DTexture9*>(dst)->GetLevelDesc(0,&dd);
+        else if(dst&&dst->GetType()==D3DRTYPE_CUBETEXTURE)dh=static_cast<IDirect3DCubeTexture9*>(dst)->GetLevelDesc(0,&dd);
+        NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","UpdateTexture #%u srcType=%u src=%ux%u fmt=%08x desc=%08x dstType=%u dst=%ux%u fmt=%08x desc=%08x result=%08x",
+            n,unsigned(src?src->GetType():0),sd.Width,sd.Height,unsigned(sd.Format),uint32_t(sh),
+            unsigned(dst?dst->GetType():0),dd.Width,dd.Height,unsigned(dd.Format),uint32_t(dh),uint32_t(status));
+    }
+    return status;}
+""")
+        output.append("\n")
+        continue
     output.append(f"case {slot}:{{*argumentCount={len(parameters)+1};" + "".join(setup))
     invocation = f"device->{name}({','.join(call)})"
     if complete:

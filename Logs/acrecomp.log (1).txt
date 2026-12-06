@@ -1,0 +1,321 @@
+ACRecomp log started; game=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed; user=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/user
+[0] runtime log: /storage/emulated/0/Android/data/ch.plum.acrecomp/files/user/acrecomp.log
+[0] DXVK_LOG_PATH: /storage/emulated/0/Android/data/ch.plum.acrecomp/files/user
+[0] AC_CPU_DXT: 1
+[0] Vulkan driver: Mesa Turnip ('Turnip Adreno (TM) 740', detected='')
+[0] device RAM: 11193 MB (DXVK maxAvailableMemory=2048 MB, lowRamMode=off)
+[0] guest space reserved at host 0x736fe00000 (host page 4096, thp on)
+[0] section .text    00401000 vsize 0127A7B3 raw 0127B000
+[0] section .rdata   0167C000 vsize 002452F7 raw 00246000
+[0] section .data    018C2000 vsize 001843B0 raw 0014D000
+[0] section .idata   01A47000 vsize 000024CE raw 00003000
+[0] section .tls     01A4A000 vsize 000003A2 raw 00001000
+[0] section _RDATA   01A4B000 vsize 000024FB raw 00003000
+[0] section .data1   01A4E000 vsize 000007C0 raw 00001000
+[0] section .rsrc    01A4F000 vsize 0016D765 raw 0016E000
+[0] static TLS template 01A4A000-01A4A2A1 zero 0 callbacks 0168010C
+[0] image /storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/AssassinsCreed_Dx9.exe base 00400000 size 017BD000 entry 00F9F445
+[0] bound 260 imports (4 without implementation; they stop when called)
+[4100] STATUS Image mapped (Lazy JIT, 27994 cached functions)
+[4100] ac_game_register: AC_DIAG_JUDY=(unset)
+[4100] lifted module binkw32.dll at 18000000 (0 relocations, 120 imports bound, 0 missing, 66 exports, 0 not lifted)
+[4100] GetProcAddress(kernel32.dll, IsProcessorFeaturePresent) -> FFE00570
+[4100] STATUS Running original entry point 00F9F445
+[4100] GetProcAddress(kernel32.dll, FlsAlloc) -> FFE00440
+[4100] GetProcAddress(kernel32.dll, FlsGetValue) -> FFE00460
+[4100] GetProcAddress(kernel32.dll, FlsSetValue) -> FFE00470
+[4100] GetProcAddress(kernel32.dll, FlsFree) -> FFE00450
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, InitializeCriticalSectionAndSpinCount) -> FFE00740
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, IsProcessorFeaturePresent) -> FFE00570
+[4100] SHGetSpecialFolderPathA(23) = C:\ProgramData
+[4100] SHGetSpecialFolderPathA(1A) = C:\Users\Player\AppData\Roaming
+[4100] CoCreateInstance({9A5EA990-...}) -> class not registered
+[4100] RegOpenKeyExA(80000002, SOFTWARE\Ubisoft\Assassin's Creed) -> found
+[4100] RegQueryValueExA(Language) -> Russian
+[4100] SetWindowsHookExA(id 13, proc 00401145, hmod 00400000, tid 0)
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] CreateThread(start 00FA3B17, param 038423F0, flags 4) -> handle 00000144 tid 4104
+[4100] thread 4104 named 'Gear::AsynchDevice'
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] CreateThread(start 00FA3B17, param 03842620, flags 4) -> handle 00000160 tid 4108
+[4100] thread 4108 named 'Loading'
+[4104] guest thread 4104 starts at 00FA3B17(038423F0)
+[4104] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4104] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4104] thread 4104 named 'Gear::AsynchDevice'
+[4108] guest thread 4108 starts at 00FA3B17(03842620)
+[4108] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4108] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4108] thread 4108 named 'Loading'
+[4108] thread 4108 named 'Loading'
+[4100] SetCurrentDirectory(C:\AssassinsCreed)
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] CreateThread(start 00FA3B17, param 03842880, flags 4) -> handle 00000174 tid 4112
+[4100] thread 4112 named 'TaskThread1'
+[4112] guest thread 4112 starts at 00FA3B17(03842880)
+[4112] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4112] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4112] thread 4112 named 'TaskThread1'
+[4112] thread 4112 named 'TaskThread1'
+[4100] SHGetSpecialFolderPathA(1A) = C:\Users\Player\AppData\Roaming
+[4100] GetPrivateProfileString([] , C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = 'None'
+[4100] GetPrivateProfileString([Options] SUPERVISATER_ON_OFF, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = 'None'
+[4100] GetPrivateProfileString([Renderer options] Output frequency, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = 'None'
+[4100] GetPrivateProfileString([Renderer DS3D Options] DS3D_CACHE_SIZE, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = '2097152'
+[4100] GetPrivateProfileString([Renderer DS3D Options] NO_OPTIMISATION_SOUND_CARDS, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = ''
+[4100] GetPrivateProfileString([Renderer DS3D Options] DISABLE_OPTIMISATION, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = 'FALSE'
+[4100] DirectSound: AAudio output 48000 Hz stereo float (burst 96)
+[4100] DirectSoundCreate8 -> 020121E0
+[4100] DirectSound: primary format 48000 Hz, 2 ch, 16 bit
+[4100] DirectSound IDirectSoundBuffer8::QueryInterface {31EFAC30-515C-11D0-A9AA-00AA0061BE93} -> E_NOINTERFACE
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] CreateThread(start 00FA3B17, param 03842AE0, flags 0) -> handle 0000017C tid 4116
+[4100] GetPrivateProfileString([Sound Manager Options] NB_AUDIBLE_VOICES, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = '48'
+[4100] GetPrivateProfileString([Sound Manager Options] NB_AUDIBLE_VOICES, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = '48'
+[4100] GetPrivateProfileString([Sound Manager Options] NB_AUDIBLE_VOICES, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = '48'
+[4100] GetPrivateProfileString([Sound Manager Options] NB_AUDIBLE_VOICES, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = '48'
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] CreateThread(start 00FA3B17, param 03842D10, flags 4) -> handle 00000180 tid 4120
+[4100] DirectInput8Create -> 046A8F70
+[4100] DirectInput8 CreateDevice kind 2 -> 046A9020
+[4100] DirectInput8 CreateDevice kind 1 -> 046A9040
+[4100] DirectInput8 SetDataFormat kind 2: flags 2, data 20 bytes, 11 objects
+[4100]   object 0: guid A36D02E0 ofs 0 type 00FFFF03 flags 0
+[4100]   object 1: guid A36D02E1 ofs 4 type 00FFFF03 flags 0
+[4100]   object 2: guid A36D02E2 ofs 8 type 80FFFF03 flags 0
+[4100]   object 3: guid 00000000 ofs 12 type 00FFFF0C flags 0
+[4100]   object 4: guid 00000000 ofs 13 type 00FFFF0C flags 0
+[4100]   object 5: guid 00000000 ofs 14 type 80FFFF0C flags 0
+[4100]   object 6: guid 00000000 ofs 15 type 80FFFF0C flags 0
+[4100]   object 7: guid 00000000 ofs 16 type 80FFFF0C flags 0
+[4100]   object 8: guid 00000000 ofs 17 type 80FFFF0C flags 0
+[4100]   object 9: guid 00000000 ofs 18 type 80FFFF0C flags 0
+[4100]   object 10: guid 00000000 ofs 19 type 80FFFF0C flags 0
+[4100] DirectInput8 SetDataFormat kind 1: flags 2, data 256 bytes, 256 objects
+[4100] DirectInput8 EnumDevices(type 4, flags 1): gamepad reported
+[4100] DirectInput8 CreateDevice kind 3 -> 046A94F0
+[4116] guest thread 4116 starts at 00FA3B17(03842AE0)
+[4116] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4116] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4120] guest thread 4120 starts at 00FA3B17(03842D10)
+[4120] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4120] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] XInputGetState(0) call 1 from 007A7930
+[4100] XInputGetCapabilities(0, 1) from 007A7930
+[4108] forge read #0 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=0 requested=9 got=9 mode=sequential errno=0
+[4108] forge read #1 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=9 requested=4 got=4 mode=sequential errno=0
+[4108] forge read #2 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=13 requested=8 got=8 mode=sequential errno=0
+[4108] forge read #3 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=21 requested=4 got=4 mode=sequential errno=0
+[4108] forge read #4 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=25 requested=1 got=1 mode=sequential errno=0
+[4108] forge read #5 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=1046 requested=4 got=4 mode=sequential errno=0
+[4108] forge read #6 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=1050 requested=4 got=4 mode=sequential errno=0
+[4108] forge read #7 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=1054 requested=4 got=4 mode=sequential errno=0
+[4108] forge read #8 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=1058 requested=4 got=4 mode=sequential errno=0
+[4108] forge read #9 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=1062 requested=4 got=4 mode=sequential errno=0
+[4108] forge read #10 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=1066 requested=4 got=4 mode=sequential errno=0
+[4108] forge read #11 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=1070 requested=4 got=4 mode=sequential errno=0
+[4108] forge read #12 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=1074 requested=4 got=4 mode=sequential errno=0
+[4108] forge read #13 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=1078 requested=8 got=8 mode=sequential errno=0
+[4108] forge read #14 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=1086 requested=4 got=4 mode=sequential errno=0
+[4108] forge read #15 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=1090 requested=4 got=4 mode=sequential errno=0
+[4108] forge read #16 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=1094 requested=8 got=8 mode=sequential errno=0
+[4108] forge read #17 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=1102 requested=8 got=8 mode=sequential errno=0
+[4108] forge read #18 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=1110 requested=4 got=4 mode=sequential errno=0
+[4108] forge read #19 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=1114 requested=4 got=4 mode=sequential errno=0
+[4108] forge read #20 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=1118 requested=8 got=8 mode=sequential errno=0
+[4108] forge read #21 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=1126 requested=8 got=8 mode=sequential errno=0
+[4108] forge read #22 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=154658562 requested=4 got=4 mode=sequential errno=0
+[4108] forge read #23 file=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/DataPC.forge offset=154658566 requested=4 got=4 mode=sequential errno=0
+[4100] GetPrivateProfileString([Sound Manager Options] NB_AUDIBLE_VOICES, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = '48'
+[4100] GetPrivateProfileString([Sound Manager Options] NB_AUDIBLE_VOICES, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\DARE.INI) = '48'
+[4112] RegisterClassExW(ScimitarEngineWindowClass, wndproc 004013E3) -> C000
+[4112] CreateWindowExW('Assassin's Creed', class ScimitarEngineWindowClass, style 86000000, 0,0 2448x1080) -> 00010010
+[4112] [D3D9] DXVK native Direct3DCreate9 sdk=32
+[4112] Direct3DCreate9(32) -> 046A9640
+[4112] [D3D9] D3D9 game back buffers 0 -> host 2
+[4112] [D3D9] D3D9 backbuffer 1280x960 CreateDevice result=00000000
+[4112] [D3D9] D3D9 game vertex type SHORT4N (usage 0)
+[4112] [D3D9] D3D9 game vertex type UBYTE4 (usage 3)
+[4112] [D3D9] D3D9 game vertex type SHORT2N (usage 5)
+[4112] [D3D9] D3D9 game vertex type UBYTE4N (usage 1)
+[4112] [D3D9] D3D9 game vertex type FLOAT3 (usage 0)
+[4112] [D3D9] D3D9 game vertex type D3DCOLOR (usage 10)
+[4112] [D3D9] D3D9 game vertex type SHORT4 (usage 0)
+[4112] [D3D9] D3D9 game vertex type FLOAT2 (usage 5)
+[4100] SHGetSpecialFolderPathA(1A) = C:\Users\Player\AppData\Roaming
+[4100] GetPrivateProfileString([Input] SelectedInput, C:\Users\Player\AppData\Roaming\Ubisoft\Assassin's Creed\Saved Games\Default.map) = 'Controller (XBOX 360 For Windows)'
+[4100] SHGetSpecialFolderPathA(1A) = C:\Users\Player\AppData\Roaming
+[4100] SHGetSpecialFolderPathA(1A) = C:\Users\Player\AppData\Roaming
+[4100] SHGetSpecialFolderPathA(1A) = C:\Users\Player\AppData\Roaming
+[4100] SHGetSpecialFolderPathA(1A) = C:\Users\Player\AppData\Roaming
+[4100] SHGetSpecialFolderPathA(1A) = C:\Users\Player\AppData\Roaming
+[4100] SHGetSpecialFolderPathA(1A) = C:\Users\Player\AppData\Roaming
+[4100] SHGetSpecialFolderPathA(1A) = C:\Users\Player\AppData\Roaming
+[4100] SHGetSpecialFolderPathA(1A) = C:\Users\Player\AppData\Roaming
+[4100] SHGetSpecialFolderPathA(1A) = C:\Users\Player\AppData\Roaming
+[4100] SHGetSpecialFolderPathA(1A) = C:\Users\Player\AppData\Roaming
+[4100] [D3D9] D3D9 game vertex type FLOAT4 (usage 0)
+[4112] [D3D9] D3D9 CreateCubeTexture #0 edge=4 levels=1 usage=00000000 format=21 nativeFormat=21 pool=1 status=00000000 output=ef340914 cpuRetry=0
+[4112] XInputGetState(0) call 2 from 00909700
+[4112] [D3D9] D3D9 CreateTexture #4 256x256 levels=1 usage=00000000 format=31545844 nativeFormat=00000020 pool=1 status=00000000 cpuRetry=0
+[4112] [D3D9] CPU DXT fallback texture 256x256 format=827611204
+[4112] [D3D9] D3D9 DXT Lock #0 object=0d763930 subresource=0 format=31545844 size=256x256 pitch=1024 flags=00000000 fallback=1
+[4112] [D3D9] DXT Decode #0 object=0d763930 subresource=0 fmt=31545844 size=256x256 compressedHash=ec5639f5 rgbaHash=9f31a99c firstRGBA=7f7f7fff
+[4112] [D3D9] D3D9 DXT Unlock #0 object=0d763930 subresource=0 rows=64 rowBytes=512 pitch=512 nativePitch=1024 flags=00000000
+[4112] [D3D9] D3D9 CreateTexture #5 512x512 levels=10 usage=00000000 format=31545844 nativeFormat=00000020 pool=1 status=00000000 cpuRetry=0
+[4112] [D3D9] CPU DXT fallback texture 512x512 format=827611204
+[4112] [D3D9] D3D9 DXT Lock #1 object=0d76b9d0 subresource=0 format=31545844 size=512x512 pitch=2048 flags=00000000 fallback=1
+[4112] [D3D9] DXT Decode #1 object=0d76b9d0 subresource=0 fmt=31545844 size=512x512 compressedHash=a7cf3771 rgbaHash=645c377d firstRGBA=000000ff
+[4112] [D3D9] D3D9 DXT Unlock #1 object=0d76b9d0 subresource=0 rows=128 rowBytes=1024 pitch=1024 nativePitch=2048 flags=00000000
+[4112] [D3D9] D3D9 DXT Lock #2 object=0d76b9d0 subresource=1 format=31545844 size=256x256 pitch=1024 flags=00000000 fallback=1
+[4112] [D3D9] DXT Decode #2 object=0d76b9d0 subresource=1 fmt=31545844 size=256x256 compressedHash=8c292f5c rgbaHash=18764c3f firstRGBA=000000ff
+[4112] [D3D9] D3D9 DXT Unlock #2 object=0d76b9d0 subresource=1 rows=64 rowBytes=512 pitch=512 nativePitch=1024 flags=00000000
+[4112] [D3D9] D3D9 DXT Lock #3 object=0d76b9d0 subresource=2 format=31545844 size=128x128 pitch=512 flags=00000000 fallback=1
+[4112] [D3D9] DXT Decode #3 object=0d76b9d0 subresource=2 fmt=31545844 size=128x128 compressedHash=5726b3cf rgbaHash=86ee3f8b firstRGBA=000000ff
+[4112] [D3D9] D3D9 DXT Unlock #3 object=0d76b9d0 subresource=2 rows=32 rowBytes=256 pitch=256 nativePitch=512 flags=00000000
+[4112] [D3D9] D3D9 DXT Lock #4 object=0d76b9d0 subresource=3 format=31545844 size=64x64 pitch=256 flags=00000000 fallback=1
+[4112] [D3D9] DXT Decode #4 object=0d76b9d0 subresource=3 fmt=31545844 size=64x64 compressedHash=6f1a6a5f rgbaHash=b37a749e firstRGBA=000000ff
+[4112] [D3D9] D3D9 DXT Unlock #4 object=0d76b9d0 subresource=3 rows=16 rowBytes=128 pitch=128 nativePitch=256 flags=00000000
+[4112] [D3D9] D3D9 DXT Lock #5 object=0d76b9d0 subresource=4 format=31545844 size=32x32 pitch=128 flags=00000000 fallback=1
+[4112] [D3D9] DXT Decode #5 object=0d76b9d0 subresource=4 fmt=31545844 size=32x32 compressedHash=4ca30a53 rgbaHash=a36bc177 firstRGBA=000000ff
+[4112] [D3D9] D3D9 DXT Unlock #5 object=0d76b9d0 subresource=4 rows=8 rowBytes=64 pitch=64 nativePitch=128 flags=00000000
+[4112] [D3D9] D3D9 DXT Lock #6 object=0d76b9d0 subresource=5 format=31545844 size=16x16 pitch=64 flags=00000000 fallback=1
+[4112] [D3D9] DXT Decode #6 object=0d76b9d0 subresource=5 fmt=31545844 size=16x16 compressedHash=52409317 rgbaHash=fd40a04a firstRGBA=000000ff
+[4112] [D3D9] D3D9 DXT Unlock #6 object=0d76b9d0 subresource=5 rows=4 rowBytes=32 pitch=32 nativePitch=64 flags=00000000
+[4112] [D3D9] D3D9 DXT Lock #7 object=0d76b9d0 subresource=6 format=31545844 size=8x8 pitch=32 flags=00000000 fallback=1
+[4112] [D3D9] DXT Decode #7 object=0d76b9d0 subresource=6 fmt=31545844 size=8x8 compressedHash=0fb2764c rgbaHash=a58189a2 firstRGBA=050608ff
+[4112] [D3D9] D3D9 DXT Unlock #7 object=0d76b9d0 subresource=6 rows=2 rowBytes=16 pitch=16 nativePitch=32 flags=00000000
+[4112] [D3D9] DXT Decode #8 object=0d76b9d0 subresource=7 fmt=31545844 size=4x4 compressedHash=8c7d9449 rgbaHash=84a784f0 firstRGBA=080c08ff
+[4112] [D3D9] D3D9 DXT Unlock #8 object=0d76b9d0 subresource=7 rows=1 rowBytes=8 pitch=8 nativePitch=16 flags=00000000
+[4112] [D3D9] DXT Decode #9 object=0d76b9d0 subresource=8 fmt=31545844 size=2x2 compressedHash=7e7c6c30 rgbaHash=3cdbf3cc firstRGBA=080c10ff
+[4112] [D3D9] D3D9 DXT Unlock #9 object=0d76b9d0 subresource=8 rows=1 rowBytes=8 pitch=8 nativePitch=8 flags=00000000
+[4112] [D3D9] DXT Decode #10 object=0d76b9d0 subresource=9 fmt=31545844 size=1x1 compressedHash=46f3cfa9 rgbaHash=6dc617c6 firstRGBA=1b2021ff
+[4112] [D3D9] D3D9 DXT Unlock #10 object=0d76b9d0 subresource=9 rows=1 rowBytes=8 pitch=8 nativePitch=4 flags=00000000
+[4112] [D3D9] D3D9 CreateTexture #6 512x512 levels=10 usage=00000000 format=31545844 nativeFormat=00000020 pool=1 status=00000000 cpuRetry=0
+[4112] [D3D9] CPU DXT fallback texture 512x512 format=827611204
+[4112] [D3D9] DXT Decode #11 object=0d78e4f0 subresource=0 fmt=31545844 size=512x512 compressedHash=a7c8c9a5 rgbaHash=04efa43a firstRGBA=212021ff
+[4112] [D3D9] D3D9 DXT Unlock #11 object=0d78e4f0 subresource=0 rows=128 rowBytes=1024 pitch=1024 nativePitch=2048 flags=00000000
+[4112] [D3D9] DXT Decode #12 object=0d78e4f0 subresource=1 fmt=31545844 size=256x256 compressedHash=31bb2fd5 rgbaHash=92e081b8 firstRGBA=212021ff
+[4112] [D3D9] D3D9 DXT Unlock #12 object=0d78e4f0 subresource=1 rows=64 rowBytes=512 pitch=512 nativePitch=1024 flags=00000000
+[4112] [D3D9] DXT Decode #13 object=0d78e4f0 subresource=2 fmt=31545844 size=128x128 compressedHash=e764867e rgbaHash=b9099a5d firstRGBA=212021ff
+[4112] [D3D9] D3D9 DXT Unlock #13 object=0d78e4f0 subresource=2 rows=32 rowBytes=256 pitch=256 nativePitch=512 flags=00000000
+[4112] [D3D9] DXT Decode #14 object=0d78e4f0 subresource=3 fmt=31545844 size=64x64 compressedHash=205762a0 rgbaHash=0fd1382d firstRGBA=212021ff
+[4112] [D3D9] D3D9 DXT Unlock #14 object=0d78e4f0 subresource=3 rows=16 rowBytes=128 pitch=128 nativePitch=256 flags=00000000
+[4112] [D3D9] DXT Decode #15 object=0d78e4f0 subresource=4 fmt=31545844 size=32x32 compressedHash=11a5248a rgbaHash=ce1412ae firstRGBA=212021ff
+[4112] [D3D9] D3D9 DXT Unlock #15 object=0d78e4f0 subresource=4 rows=8 rowBytes=64 pitch=64 nativePitch=128 flags=00000000
+[4112] [D3D9] DXT Decode #16 object=0d78e4f0 subresource=5 fmt=31545844 size=16x16 compressedHash=3682cae9 rgbaHash=60aa8454 firstRGBA=212021ff
+[4112] [D3D9] D3D9 DXT Unlock #16 object=0d78e4f0 subresource=5 rows=4 rowBytes=32 pitch=32 nativePitch=64 flags=00000000
+[4112] [D3D9] DXT Decode #17 object=0d78e4f0 subresource=6 fmt=31545844 size=8x8 compressedHash=c728e992 rgbaHash=7a6168d1 firstRGBA=292829ff
+[4112] [D3D9] D3D9 DXT Unlock #17 object=0d78e4f0 subresource=6 rows=2 rowBytes=16 pitch=16 nativePitch=32 flags=00000000
+[4112] [D3D9] DXT Decode #18 object=0d78e4f0 subresource=7 fmt=31545844 size=4x4 compressedHash=e56b7aa7 rgbaHash=882f3d95 firstRGBA=313431ff
+[4112] [D3D9] D3D9 DXT Unlock #18 object=0d78e4f0 subresource=7 rows=1 rowBytes=8 pitch=8 nativePitch=16 flags=00000000
+[4112] [D3D9] DXT Decode #19 object=0d78e4f0 subresource=8 fmt=31545844 size=2x2 compressedHash=2c36b82b rgbaHash=23ac4cbe firstRGBA=6b696bff
+[4112] [D3D9] D3D9 DXT Unlock #19 object=0d78e4f0 subresource=8 rows=1 rowBytes=8 pitch=8 nativePitch=8 flags=00000000
+[4112] [D3D9] DXT Decode #20 object=0d78e4f0 subresource=9 fmt=31545844 size=1x1 compressedHash=c64318d5 rgbaHash=be6d2cd3 firstRGBA=757575ff
+[4112] [D3D9] D3D9 DXT Unlock #20 object=0d78e4f0 subresource=9 rows=1 rowBytes=8 pitch=8 nativePitch=4 flags=00000000
+[4112] XInputGetState(0) call 3 from 00909700
+[4112] CreateThread(start 180124D0, param 0D377CE0, flags 4) -> handle 000001D8 tid 4124
+[4124] guest thread 4124 starts at 180124D0(0D377CE0)
+[4112] ADPF performance hint session unavailable (tid 15516, target 16.67 ms)
+[4112] [D3D9] D3D9 CreateTexture #9 1280x720 levels=1 usage=00000000 format=33545844 nativeFormat=00000020 pool=1 status=00000000 cpuRetry=0
+[4112] [D3D9] CPU DXT fallback texture 1280x720 format=861165636
+[4112] [D3D9] DXT Decode #21 object=0d7a6340 subresource=0 fmt=33545844 size=1280x720 compressedHash=2e297ff3 rgbaHash=6f12acf3 firstRGBA=000418ff
+[4112] [D3D9] D3D9 DXT Unlock #21 object=0d7a6340 subresource=0 rows=180 rowBytes=5120 pitch=5120 nativePitch=5120 flags=00000000
+[4112] [D3D9] D3D9 CreateTexture #10 512x512 levels=1 usage=00000000 format=33545844 nativeFormat=00000020 pool=1 status=00000000 cpuRetry=0
+[4112] [D3D9] CPU DXT fallback texture 512x512 format=861165636
+[4112] [D3D9] DXT Decode #22 object=0d8963e0 subresource=0 fmt=33545844 size=512x512 compressedHash=9aac9e44 rgbaHash=34e76dc5 firstRGBA=ffffff00
+[4112] [D3D9] D3D9 DXT Unlock #22 object=0d8963e0 subresource=0 rows=128 rowBytes=2048 pitch=2048 nativePitch=2048 flags=00000000
+[4112] [D3D9] D3D9 CreateTexture #11 512x256 levels=1 usage=00000000 format=33545844 nativeFormat=00000020 pool=1 status=00000000 cpuRetry=0
+[4112] [D3D9] CPU DXT fallback texture 512x256 format=861165636
+[4112] [D3D9] DXT Decode #23 object=0d8d6480 subresource=0 fmt=33545844 size=512x256 compressedHash=4c31832e rgbaHash=34e76dc5 firstRGBA=ffffff00
+[4112] [D3D9] D3D9 DXT Unlock #23 object=0d8d6480 subresource=0 rows=64 rowBytes=2048 pitch=2048 nativePitch=2048 flags=00000000
+[4112] [D3D9] D3D9 CreateTexture #12 32x256 levels=1 usage=00000000 format=33545844 nativeFormat=00000020 pool=1 status=00000000 cpuRetry=0
+[4112] [D3D9] CPU DXT fallback texture 32x256 format=861165636
+[4112] [D3D9] D3D9 CreateTexture #14 256x64 levels=1 usage=00000000 format=35545844 nativeFormat=00000020 pool=1 status=00000000 cpuRetry=0
+[4112] [D3D9] CPU DXT fallback texture 256x64 format=894720068
+[4112] [D3D9] D3D9 CreateTexture #15 32x32 levels=1 usage=00000000 format=33545844 nativeFormat=00000020 pool=1 status=00000000 cpuRetry=0
+[4112] [D3D9] CPU DXT fallback texture 32x32 format=861165636
+[4112] [D3D9] D3D9 CreateTexture #16 512x128 levels=1 usage=00000000 format=33545844 nativeFormat=00000020 pool=1 status=00000000 cpuRetry=0
+[4112] [D3D9] CPU DXT fallback texture 512x128 format=861165636
+[4112] [D3D9] D3D9 CreateTexture #18 512x128 levels=1 usage=00000000 format=33545844 nativeFormat=00000020 pool=1 status=00000000 cpuRetry=0
+[4112] [D3D9] CPU DXT fallback texture 512x128 format=861165636
+[4112] [D3D9] D3D9 CreateTexture #19 512x256 levels=1 usage=00000000 format=33545844 nativeFormat=00000020 pool=1 status=00000000 cpuRetry=0
+[4112] [D3D9] CPU DXT fallback texture 512x256 format=861165636
+[4112] [D3D9] D3D9 CreateTexture #20 512x256 levels=1 usage=00000000 format=35545844 nativeFormat=00000020 pool=1 status=00000000 cpuRetry=0
+[4112] [D3D9] CPU DXT fallback texture 512x256 format=894720068
+[4112] [D3D9] D3D9 CreateTexture #21 512x512 levels=1 usage=00000000 format=35545844 nativeFormat=00000020 pool=1 status=00000000 cpuRetry=0
+[4112] [D3D9] CPU DXT fallback texture 512x512 format=894720068
+[4112] [D3D9] D3D9 CreateTexture #22 512x512 levels=1 usage=00000000 format=33545844 nativeFormat=00000020 pool=1 status=00000000 cpuRetry=0
+[4112] [D3D9] CPU DXT fallback texture 512x512 format=861165636
+[4112] [D3D9] D3D9 CreateTexture #23 1280x720 levels=1 usage=00000000 format=33545844 nativeFormat=00000020 pool=1 status=00000000 cpuRetry=0
+[4112] [D3D9] CPU DXT fallback texture 1280x720 format=861165636
+[4112] XInputGetState(0) call 4 from 00909700
+[4112] [D3D9] D3D9 CreateCubeTexture #1 edge=8 levels=1 usage=00000000 format=21 nativeFormat=21 pool=1 status=00000000 output=ef3415b0 cpuRetry=0
+[4112] [D3D9] D3D9 CreateCubeTexture #2 edge=8 levels=1 usage=00000000 format=21 nativeFormat=21 pool=1 status=00000000 output=ef3415d4 cpuRetry=0
+[4112] [D3D9] D3D9 CreateCubeTexture #3 edge=8 levels=1 usage=00000000 format=21 nativeFormat=21 pool=1 status=00000000 output=ef34158c cpuRetry=0
+[4112] [D3D9] D3D9 CreateCubeTexture #4 edge=8 levels=1 usage=00000000 format=21 nativeFormat=21 pool=1 status=00000000 output=ef341580 cpuRetry=0
+[4112] [D3D9] D3D9 CreateCubeTexture #5 edge=256 levels=1 usage=00000000 format=827611204 nativeFormat=32 pool=1 status=00000000 output=ef341f10 cpuRetry=0
+[4124] guest thread 4124 exited with 0
+[4112] CreateFile(videos\UBI_LOGO.bik -> /storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/videos/UBI_LOGO.bik, acc 80000000, disp 3) failed: No such file or directory
+[4112] CreateFile(videos\UBI_LOGO.bik -> /storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/videos/UBI_LOGO.bik, acc 80000000, disp 3) failed: No such file or directory
+[4112] [D3D9] StretchRect #0 src=1280x960 fmt=00000016 desc=00000000 dst=1280x720 fmt=00000032 desc=00000000 filter=1 result=00000000
+[4112] CreateFile(videos\Ubisoft_Presents.bik -> /storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/videos/Ubisoft_Presents.bik, acc 80000000, disp 3) failed: No such file or directory
+[4112] CreateFile(videos\Ubisoft_Presents.bik -> /storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/videos/Ubisoft_Presents.bik, acc 80000000, disp 3) failed: No such file or directory
+[4112] [D3D9] StretchRect #1 src=1280x960 fmt=00000016 desc=00000000 dst=1280x720 fmt=00000032 desc=00000000 filter=1 result=00000000
+[4112] CreateFile(videos\Warning_Disclaimer.bik -> /storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/videos/Warning_Disclaimer.bik, acc 80000000, disp 3) failed: No such file or directory
+[4112] CreateFile(videos\Warning_Disclaimer.bik -> /storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/videos/Warning_Disclaimer.bik, acc 80000000, disp 3) failed: No such file or directory
+[4112] [D3D9] StretchRect #2 src=1280x960 fmt=00000016 desc=00000000 dst=1280x720 fmt=00000032 desc=00000000 filter=1 result=00000000
+[4112] CreateThread(start 180124D0, param 08F35960, flags 4) -> handle 000001F8 tid 4128
+[4112] CreateThread(start 180124D0, param 0D110940, flags 4) -> handle 00000208 tid 4132
+[4128] guest thread 4128 starts at 180124D0(08F35960)
+[4132] guest thread 4132 starts at 180124D0(0D110940)
+[4112] XInputGetState(0): packet 3 buttons 1000 (from 00909700)
+[4112] XInputGetState(0): packet 3 buttons 1000 (from 00909700)
+[4112] XInputGetState(0): packet 3 buttons 1000 (from 00909700)
+[4112] XInputGetState(0): packet 3 buttons 1000 (from 00909700)
+[4112] XInputGetState(0): packet 4 buttons 1000 (from 00909700)
+[4112] XInputGetState(0): packet 6 buttons 1000 (from 00909700)
+[4112] XInputGetState(0): packet 6 buttons 1000 (from 00909700)
+[4112] XInputGetState(0): packet 6 buttons 1000 (from 00909700)
+[4112] XInputGetState(0): packet 6 buttons 1000 (from 00909700)
+[4112] XInputGetState(0): packet 6 buttons 1000 (from 00909700)
+[4112] frames: 41.5 fps, game+D3D 24.0 ms, Present 0.1 ms per frame
+[4112] buffer locks: 0 per frame (0 shadowed), copied in 0.1 KB, out 0.6 KB, 0.00 ms per frame
+[4112] XInputGetState(0): packet 9 buttons 1000 (from 00909700)
+[4112] XInputGetState(0): packet 9 buttons 1000 (from 00909700)
+[4132] guest thread 4132 exited with 0
+[4128] guest thread 4128 exited with 0
+[4112] [D3D9] StretchRect #3 src=1280x960 fmt=00000016 desc=00000000 dst=1280x720 fmt=00000032 desc=00000000 filter=1 result=00000000
+[4112] [D3D9] StretchRect #4 src=1280x960 fmt=00000016 desc=00000000 dst=1280x720 fmt=00000032 desc=00000000 filter=1 result=00000000
+[4112] [D3D9] StretchRect #5 src=1280x960 fmt=00000016 desc=00000000 dst=1280x720 fmt=00000032 desc=00000000 filter=1 result=00000000
