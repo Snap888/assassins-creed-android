@@ -89,6 +89,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private static boolean started;      // the game runs once per process, whatever happens to the activity
     private boolean surfaceReady, startPending, overlayPinned, resumed;
     private long lastLogExportMs;
+    private volatile boolean logExportInProgress;
     private boolean logExportWarned;
 
     // Touch = mouse cursor (see onCreate): delayed press, minimum hold
@@ -488,13 +489,24 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (started && surfaceReady) nativePause(false);
     }
 
-    /** Mirror native, stderr and DXVK logs into the user-visible Downloads folder.
-     * MediaStore is used so Android 10+ does not require broad storage permission. */
+    /** Mirror native, stderr and DXVK logs into Downloads without blocking the render/UI thread.
+     * The private source files remain the canonical logs; MediaStore exposes one stable copy per name. */
     private void exportLogsToDownloads(boolean force) {
         if (Build.VERSION.SDK_INT < 29) return;
         long now = SystemClock.elapsedRealtime();
-        if (!force && now - lastLogExportMs < 2000) return;
+        if (!force && now - lastLogExportMs < 10000) return;
         lastLogExportMs = now;
+        if (logExportInProgress) return;
+        logExportInProgress = true;
+        Thread worker = new Thread(() -> {
+            try { exportLogsToDownloadsNow(); }
+            finally { logExportInProgress = false; }
+        }, "ACLogExport");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void exportLogsToDownloadsNow() {
         File dir = userDir();
         File[] logs = dir.listFiles((d, name) -> name != null && name.toLowerCase(java.util.Locale.ROOT).endsWith(".log"));
         if (logs == null || logs.length == 0) return;
