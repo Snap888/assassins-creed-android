@@ -271,7 +271,7 @@ static void shim_ReadFile(void) {
     if (ov) {
         off_t off = (off_t)(((uint64_t)rd32(ov + 12) << 32) | rd32(ov + 8));
         ssize_t r = pread(f->fd, G2H(buf), n, off);
-        int read_error = errno;
+        int read_error = r < 0 ? errno : 0;
         trace_forge_read(f, (uint64_t)off, n, r, read_error, 1);
         if (r < 0) { if (got) wr32(got, 0); ov_complete(ov, 0xC0000185u, 0); tm_set_last_error(win_err(errno)); RET(0, 5); }
         if (!f->overlapped) lseek(f->fd, off + r, SEEK_SET);
@@ -283,7 +283,7 @@ static void shim_ReadFile(void) {
     uint64_t t0 = tm_diag_on() ? tm_now_ns() : 0;
     off_t read_offset = lseek(f->fd, 0, SEEK_CUR);
     ssize_t r = read(f->fd, G2H(buf), n);
-    int read_error = errno;
+    int read_error = r < 0 ? errno : 0;
     trace_forge_read(f, read_offset < 0 ? 0 : (uint64_t)read_offset, n, r, read_error, 0);
     if (t0) tm_diag_add(1, tm_now_ns() - t0);
     if (r < 0) { if (got) wr32(got, 0); tm_set_last_error(win_err(errno)); RET(0, 5); }
