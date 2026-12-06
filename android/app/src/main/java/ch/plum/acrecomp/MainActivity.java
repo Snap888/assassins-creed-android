@@ -60,6 +60,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     static native void nativePad(int index, boolean connected, int buttons, int lt, int rt, int lx, int ly, int rx, int ry);
     static native void nativeKey(int vk, boolean down);
     static native void nativeMouse(float nx, float ny, int buttons, int wheel);
+    static native void nativeMouseRelative(int dx, int dy);
     static native void nativeSetMaxFps(int fps);
     static native void nativeSetEnv(String key, String value);
     static native void nativePause(boolean paused);
@@ -67,7 +68,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     static native long[] nativeJitStats();
     static native int nativeClearJitCache(String dir);
 
-    private TextView status, log;
+    private TextView status, log, hudView;
     private SurfaceView gameView;
     Surface surfaceHolderSurface() { return gameView != null ? gameView.getHolder().getSurface() : null; }
     private View overlay;
@@ -97,7 +98,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private final int[][] pad = new int[PADS][8];      // buttons, hat, lt, rt, lx, ly, rx, ry
     private TouchPad touchPad;
     private TextSink textSink;
-    private TextView kbdButton;
+    private TextView kbdButton, padToggleButton, editControlsButton, editorSettingsButton, editorDeleteButton, editorAddButton, editorDoneButton;
+    private boolean editorPadWasVisible;
+    private boolean touchOverlayOverride, touchOverlayUserState;
+    private int lastPresentCount; private long lastFpsSampleMs; private float measuredFps;
+    private long lastCpuTotal, lastCpuIdle; private float cpuLoadPercent = -1f;
     private static MainActivity current;
 
     @Override protected void onCreate(Bundle b) {
@@ -156,26 +161,98 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         });
         frame.addView(sv, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         // On-screen gamepad (setting "Touch-Steuerung"; automatic = when no controller is there)
-        touchPad = new TouchPad(this, (buttons, lt, rt, lx, ly, rx, ry) -> {
-            int slot = slotFor(TOUCH_DEVICE, true);
-            if (slot < 0) return;
-            int[] st = pad[slot];
-            st[0] = buttons; st[1] = 0; st[2] = lt; st[3] = rt; st[4] = lx; st[5] = ly; st[6] = rx; st[7] = ry;
-            sendPad(slot);
+        touchPad = new TouchPad(this, new TouchPad.Listener() {
+            @Override public void onPad(int buttons, int lt, int rt, int lx, int ly, int rx, int ry) {
+                int slot = slotFor(TOUCH_DEVICE, true);
+                if (slot < 0) return;
+                int[] st = pad[slot];
+                st[0] = buttons; st[1] = 0; st[2] = lt; st[3] = rt; st[4] = lx; st[5] = ly; st[6] = rx; st[7] = ry;
+                sendPad(slot);
+            }
+            @Override public void onKey(int vk, boolean down) { if (started) nativeKey(vk, down); }
+            @Override public void onCameraMouse(float dx, float dy) {
+                if (started) nativeMouseRelative(Math.round(dx), Math.round(dy));
+            }
+            @Override public void onTap(float nx, float ny) {
+                if (!started) return;
+                ui.removeCallbacks(touchPress); ui.removeCallbacks(touchRelease);
+                touchX = nx; touchY = ny; touchDown = false; touchUpPending = true;
+                nativeMouse(nx, ny, 0, 0);
+                ui.postDelayed(touchPress, 55);
+            }
         });
         touchPad.setVisibility(View.GONE);
         frame.addView(touchPad, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        // Soft keyboard for the game's text fields (profile name): a small button top-right.
+        // In-game toolbar: quick touch controls, configurable overlay menu and keyboard.
         textSink = new TextSink(this, (vk, down) -> nativeKey(vk, down));
         frame.addView(textSink, new FrameLayout.LayoutParams(1, 1));
+        LinearLayout topTools = new LinearLayout(this);
+        topTools.setOrientation(LinearLayout.HORIZONTAL);
+        padToggleButton = new TextView(this);
+        padToggleButton.setText("🎮"); padToggleButton.setTextSize(20);
+        padToggleButton.setTextColor(Color.argb(175, 255, 255, 255));
+        padToggleButton.setPadding(22, 12, 16, 12);
+        padToggleButton.setOnClickListener(v -> {
+            touchOverlayOverride = true;
+            touchOverlayUserState = touchPad.getVisibility() != View.VISIBLE;
+            updateTouchPad();
+        });
+        padToggleButton.setVisibility(View.GONE); topTools.addView(padToggleButton);
+        editControlsButton = new TextView(this);
+        editControlsButton.setText("⚙️"); editControlsButton.setTextSize(22);
+        editControlsButton.setTextColor(Color.argb(190, 255, 255, 255));
+        editControlsButton.setPadding(14, 12, 16, 12);
+        editControlsButton.setVisibility(View.GONE);
+        editControlsButton.setOnClickListener(v -> showOverlaySettings());
+        topTools.addView(editControlsButton);
+        editorSettingsButton = editorTool("⚙️", topTools, v -> showSelectedElementSettings());
+        editorDeleteButton = editorTool("🗑️", topTools, v -> {
+            if (!touchPad.removeSelected()) android.widget.Toast.makeText(this, R.string.touch_editor_select_delete, android.widget.Toast.LENGTH_SHORT).show();
+        });
+        editorAddButton = editorTool("＋", topTools, v -> showAddElementMenu());
+        editorDoneButton = editorTool("✓", topTools, v -> finishTouchEditor());
         kbdButton = new TextView(this);
-        kbdButton.setText("\u2328");
-        kbdButton.setTextSize(22);
+        kbdButton.setText("⌨"); kbdButton.setTextSize(22);
         kbdButton.setTextColor(Color.argb(170, 255, 255, 255));
-        kbdButton.setPadding(28, 12, 28, 12);
+        kbdButton.setPadding(16, 12, 26, 12);
         kbdButton.setOnClickListener(v -> textSink.toggle());
-        kbdButton.setVisibility(View.GONE);
-        frame.addView(kbdButton, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
+        kbdButton.setVisibility(View.GONE); topTools.addView(kbdButton);
+        frame.addView(topTools, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
+
+        hudView = new TextView(this);
+        hudView.setTextColor(Color.WHITE); hudView.setTextSize(11);
+        hudView.setTypeface(Typeface.MONOSPACE); hudView.setPadding(10, 7, 10, 7);
+        hudView.setBackgroundColor(Color.argb(150, 0, 0, 0)); hudView.setVisibility(View.GONE);
+        FrameLayout.LayoutParams hudLp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
+        hudLp.leftMargin = 12; hudLp.topMargin = 12;
+        frame.addView(hudView, hudLp);
+        final boolean[] hudPositionRestored = { false };
+        frame.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (!hudPositionRestored[0] && right > left && bottom > top) {
+                hudPositionRestored[0] = true; restoreHudPosition(frame);
+            }
+        });
+        hudView.setOnTouchListener((v, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                v.setTag(new float[] { event.getRawX(), event.getRawY(),
+                        ((FrameLayout.LayoutParams) v.getLayoutParams()).leftMargin,
+                        ((FrameLayout.LayoutParams) v.getLayoutParams()).topMargin });
+                return true;
+            }
+            if (event.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                Object tag = v.getTag(); if (!(tag instanceof float[])) return true;
+                float[] start = (float[]) tag; FrameLayout parent = (FrameLayout) v.getParent();
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
+                int maxX = Math.max(0, parent.getWidth() - v.getWidth()), maxY = Math.max(0, parent.getHeight() - v.getHeight());
+                lp.leftMargin = Math.max(0, Math.min(maxX, Math.round(start[2] + event.getRawX() - start[0])));
+                lp.topMargin = Math.max(0, Math.min(maxY, Math.round(start[3] + event.getRawY() - start[1])));
+                v.setLayoutParams(lp); return true;
+            }
+            if (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                persistHudPosition((FrameLayout) v.getParent(), v); v.setTag(null); return true;
+            }
+            return true;
+        });
         current = this;
         ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(
                 new android.hardware.input.InputManager.InputDeviceListener() {
@@ -538,6 +615,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         started = true;
         launcher.root.setVisibility(View.GONE);
         kbdButton.setVisibility(View.VISIBLE);
+        padToggleButton.setVisibility(View.VISIBLE);
+        editControlsButton.setVisibility(View.VISIBLE);
+        lastPresentCount = nativePresentCount(); lastFpsSampleMs = SystemClock.elapsedRealtime();
         overlay.setVisibility(View.VISIBLE);
         overlayPinned = overlayPinned || "1".equals(Launcher.get(prefs, "log"));
         // settings of the start screen; an "env" extra given at launch takes precedence
@@ -589,10 +669,298 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 boolean stopped = s != null && (s.startsWith("Stopped") || s.startsWith("signal") || s.startsWith("Guest entry returned"));
                 boolean show = overlayPinned || stopped || nativePresentCount() == 0;
                 overlay.setVisibility(show ? View.VISIBLE : View.GONE);
+                updateHudMetrics();
                 if (show) { String t = nativeLogTail(); if (t != null) log.setText(t); }
             }
             poll();
         }, 300);
+    }
+
+    private static final String[] HUD_KEYS = {
+            "hud_fps", "hud_driver", "hud_renderer", "hud_gpu_temp", "hud_cpu_temp",
+            "hud_battery_temp", "hud_cpu_load", "hud_gpu_load", "hud_battery_level", "hud_battery_load"
+    };
+    private static final int[] HUD_LABELS = {
+            R.string.hud_fps, R.string.hud_driver, R.string.hud_renderer, R.string.hud_gpu_temp,
+            R.string.hud_cpu_temp, R.string.hud_battery_temp, R.string.hud_cpu_load,
+            R.string.hud_gpu_load, R.string.hud_battery_level, R.string.hud_battery_load
+    };
+    private boolean hudEnabled(int i) { return prefs.getBoolean(HUD_KEYS[i], i == 0); }
+
+    private void showOverlaySettings() {
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.overlay_settings)
+                .setItems(new String[] { S.t(R.string.overlay_editor), S.t(R.string.overlay_hud),
+                        S.t(R.string.overlay_analog), S.t(R.string.menu_exit_game) }, (d, which) -> {
+                    if (which == 0) showTouchEditor();
+                    else if (which == 1) showHudSettings();
+                    else if (which == 2) showAnalogSettings();
+                    else confirmExitGame();
+                }).show();
+    }
+
+    private void confirmExitGame() {
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.menu_exit_game)
+                .setMessage(R.string.menu_exit_confirm).setNegativeButton(R.string.btn_cancel, null)
+                .setPositiveButton(R.string.menu_exit_game, (d, w) -> {
+                    try { nativePause(true); } catch (Exception ignored) { }
+                    finishAndRemoveTask(); android.os.Process.killProcess(android.os.Process.myPid());
+                }).show();
+    }
+
+    private void showHudSettings() {
+        boolean[] checked = new boolean[HUD_KEYS.length]; String[] labels = new String[HUD_KEYS.length];
+        for (int i = 0; i < HUD_KEYS.length; i++) { checked[i] = hudEnabled(i); labels[i] = S.t(HUD_LABELS[i]); }
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.hud_settings)
+                .setMultiChoiceItems(labels, checked, (d, which, value) -> {
+                    prefs.edit().putBoolean(HUD_KEYS[which], value).apply(); updateHudMetrics();
+                }).setPositiveButton(R.string.btn_back, null).show();
+    }
+
+    private void showAnalogSettings() {
+        android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = Math.round(16 * getResources().getDisplayMetrics().density); box.setPadding(pad, pad, pad, 0);
+        android.widget.SeekBar stickSens = addSettingSlider(box, R.string.analog_stick_sensitivity, 25, 300, Math.round(touchPad.stickSensitivity() * 100));
+        android.widget.SeekBar stickDz = addSettingSlider(box, R.string.analog_stick_deadzone, 0, 35, Math.round(touchPad.stickDeadzone() * 100));
+        android.widget.SeekBar cameraSens = addSettingSlider(box, R.string.analog_camera_sensitivity, 25, 300, Math.round(touchPad.cameraSensitivity() * 100));
+        android.widget.SeekBar cameraDz = addSettingSlider(box, R.string.analog_camera_deadzone, 0, 20, Math.round(touchPad.cameraDeadzone() * 100));
+        android.widget.TextView movementLabel = new android.widget.TextView(this); movementLabel.setText(R.string.analog_movement_mode); box.addView(movementLabel);
+        android.widget.Spinner movement = new android.widget.Spinner(this);
+        movement.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
+                new String[] { S.t(R.string.analog_mode_stick), S.t(R.string.analog_mode_wasd) }));
+        movement.setSelection(touchPad.movementMode().equals("wasd") ? 1 : 0); box.addView(movement);
+        android.widget.TextView cameraLabel = new android.widget.TextView(this); cameraLabel.setText(R.string.analog_camera_mode); box.addView(cameraLabel);
+        android.widget.Spinner camera = new android.widget.Spinner(this);
+        camera.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
+                new String[] { S.t(R.string.analog_mode_right_stick), S.t(R.string.analog_mode_mouse) }));
+        camera.setSelection(touchPad.cameraMode().equals("mouse") ? 1 : 0); box.addView(camera);
+        android.widget.CheckBox invertY = new android.widget.CheckBox(this);
+        invertY.setText(R.string.analog_invert_camera_y); invertY.setChecked(touchPad.cameraInvertY()); box.addView(invertY);
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.analog_settings).setView(box)
+                .setPositiveButton(R.string.btn_back, (d, w) -> {
+                    touchPad.setAnalogSettings(
+                        (stickSens.getProgress() + (Integer) stickSens.getTag()) / 100f,
+                        (stickDz.getProgress() + (Integer) stickDz.getTag()) / 100f,
+                        (cameraSens.getProgress() + (Integer) cameraSens.getTag()) / 100f,
+                        (cameraDz.getProgress() + (Integer) cameraDz.getTag()) / 100f);
+                    touchPad.setControlModes(movement.getSelectedItemPosition() == 1 ? "wasd" : "stick",
+                            camera.getSelectedItemPosition() == 1 ? "mouse" : "stick");
+                    touchPad.setCameraInvertY(invertY.isChecked());
+                }).setNegativeButton(R.string.btn_cancel, null).show();
+    }
+
+    private android.widget.SeekBar addSettingSlider(LinearLayout parent, int labelRes, int min, int max, int value) {
+        TextView label = new TextView(this); label.setText(S.t(labelRes)); parent.addView(label);
+        android.widget.SeekBar bar = new android.widget.SeekBar(this);
+        bar.setMax(max - min); bar.setProgress(Math.max(0, Math.min(max - min, value - min)));
+        bar.setTag(min); parent.addView(bar); return bar;
+    }
+
+    private void restoreHudPosition(FrameLayout parent) {
+        if (hudView == null) return;
+        float x = prefs.getFloat("hud_position_x", 0.01f), y = prefs.getFloat("hud_position_y", 0.01f);
+        hudView.post(() -> {
+            int maxX = Math.max(0, parent.getWidth() - hudView.getWidth()), maxY = Math.max(0, parent.getHeight() - hudView.getHeight());
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) hudView.getLayoutParams();
+            lp.gravity = Gravity.TOP | Gravity.START;
+            lp.leftMargin = Math.round(Math.max(0f, Math.min(1f, x)) * maxX);
+            lp.topMargin = Math.round(Math.max(0f, Math.min(1f, y)) * maxY); hudView.setLayoutParams(lp);
+        });
+    }
+    private void persistHudPosition(FrameLayout parent, View view) {
+        int maxX = Math.max(0, parent.getWidth() - view.getWidth()), maxY = Math.max(0, parent.getHeight() - view.getHeight());
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) view.getLayoutParams();
+        prefs.edit().putFloat("hud_position_x", maxX == 0 ? 0f : lp.leftMargin / (float) maxX)
+                .putFloat("hud_position_y", maxY == 0 ? 0f : lp.topMargin / (float) maxY).apply();
+    }
+    private void updateHudMetrics() {
+        if (hudView == null || !started) return;
+        StringBuilder out = new StringBuilder(); int count = nativePresentCount(); long now = SystemClock.elapsedRealtime();
+        if (lastFpsSampleMs == 0) { lastFpsSampleMs = now; lastPresentCount = count; }
+        long elapsed = now - lastFpsSampleMs;
+        if (elapsed >= 500) {
+            int frames = count - lastPresentCount; measuredFps = frames >= 0 ? frames * 1000f / elapsed : 0f;
+            lastPresentCount = count; lastFpsSampleMs = now;
+        }
+        if (hudEnabled(0)) appendHud(out, S.f(R.string.hud_fps_value, measuredFps));
+        if (hudEnabled(1)) appendHud(out, S.f(R.string.hud_driver_value, driverDescription()));
+        if (hudEnabled(2)) appendHud(out, S.t(R.string.hud_renderer_value));
+        if (hudEnabled(3)) appendHud(out, S.f(R.string.hud_temp_value, "GPU", thermalTemp("gpu")));
+        if (hudEnabled(4)) appendHud(out, S.f(R.string.hud_temp_value, "CPU", thermalTemp("cpu")));
+        if (hudEnabled(5)) appendHud(out, S.f(R.string.hud_temp_value, "BAT", batteryTemp()));
+        if (hudEnabled(6)) appendHud(out, S.f(R.string.hud_load_value, "CPU", cpuLoad()));
+        if (hudEnabled(7)) appendHud(out, S.f(R.string.hud_load_value, "GPU", gpuLoad()));
+        if (hudEnabled(8)) appendHud(out, S.f(R.string.hud_battery_value, batteryLevel()));
+        if (hudEnabled(9)) appendHud(out, S.f(R.string.hud_current_value, batteryCurrent()));
+        hudView.setText(out.toString()); hudView.setVisibility(out.length() == 0 ? View.GONE : View.VISIBLE);
+    }
+    private void appendHud(StringBuilder out, String line) { if (out.length() > 0) out.append('\n'); out.append(line); }
+    private String driverDescription() {
+        String d = Launcher.get(prefs, "driver");
+        if ("custom".equals(d)) return "Custom Vulkan";
+        if ("turnip".equals(d)) return "Turnip (selected)";
+        if ("system".equals(d)) return "System Vulkan (selected)";
+        return getString(R.string.hud_driver_auto);
+    }
+    private String thermalTemp(String wanted) {
+        try {
+            File root = new File("/sys/class/thermal");
+            File[] zones = root.listFiles((dir, name) -> name.startsWith("thermal_zone"));
+            if (zones == null) return "N/A";
+            for (File z : zones) {
+                String type = readSmall(new File(z, "type")).toLowerCase(java.util.Locale.ROOT);
+                if (!type.contains(wanted)) continue;
+                String raw = readSmall(new File(z, "temp")).trim(); if (raw.isEmpty()) continue;
+                float value = Float.parseFloat(raw); if (Math.abs(value) > 1000f) value /= 1000f;
+                if (value > 0 && value < 150) return String.format(java.util.Locale.US, "%.1f°C", value);
+            }
+        } catch (Exception ignored) { }
+        return "N/A";
+    }
+    private String batteryTemp() {
+        try {
+            Intent i = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (i == null) return "N/A";
+            int t = i.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1);
+            return t > 0 ? String.format(java.util.Locale.US, "%.1f°C", t / 10f) : "N/A";
+        } catch (Exception e) { return "N/A"; }
+    }
+    private String batteryCurrent() {
+        try {
+            Intent i = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (i == null) return "N/A";
+            int ua = i.getIntExtra("current_now", Integer.MIN_VALUE);
+            return ua == Integer.MIN_VALUE ? "N/A" : String.format(java.util.Locale.US, "%+.0f mA", ua / 1000f);
+        } catch (Exception e) { return "N/A"; }
+    }
+    private String batteryLevel() {
+        try {
+            Intent i = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (i == null) return "N/A";
+            int level = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+            int scale = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+            return level >= 0 && scale > 0 ? (level * 100 / scale) + "%" : "N/A";
+        } catch (Exception e) { return "N/A"; }
+    }
+    private String cpuLoad() {
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(new java.io.FileInputStream("/proc/stat")))) {
+            String[] v = br.readLine().trim().split("\\s+");
+            long total = 0; for (int i = 1; i < v.length; i++) total += Long.parseLong(v[i]);
+            long idle = Long.parseLong(v[4]) + (v.length > 5 ? Long.parseLong(v[5]) : 0);
+            long dt = total - lastCpuTotal, di = idle - lastCpuIdle;
+            lastCpuTotal = total; lastCpuIdle = idle; if (dt > 0) cpuLoadPercent = 100f * (dt - di) / dt;
+            return cpuLoadPercent >= 0 ? String.format(java.util.Locale.US, "%.0f%%", cpuLoadPercent) : "N/A";
+        } catch (Exception e) { return "N/A"; }
+    }
+    private String gpuLoad() {
+        String[] paths = { "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage", "/sys/class/kgsl/kgsl-3d0/busy_percent",
+                "/sys/devices/platform/kgsl-3d0.0/gpu_busy_percentage" };
+        for (String path : paths) { String v = readSmall(new File(path)).trim(); if (!v.isEmpty()) return v.endsWith("%") ? v : v + "%"; }
+        File devfreq = new File("/sys/class/devfreq"); File[] nodes = devfreq.listFiles();
+        if (nodes != null) for (File node : nodes) {
+            String name = node.getName().toLowerCase(java.util.Locale.ROOT);
+            String v = readSmall(new File(node, "load")).trim();
+            if (v.isEmpty()) v = readSmall(new File(node, "gpu_busy_percentage")).trim();
+            if (!v.isEmpty() && (name.contains("gpu") || name.contains("kgsl"))) return v.endsWith("%") ? v : v + "%";
+        }
+        return "N/A";
+    }
+    private static String readSmall(File f) {
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(new java.io.FileInputStream(f)))) {
+            String line = br.readLine(); return line == null ? "" : line;
+        } catch (Exception e) { return ""; }
+    }
+
+    private TextView editorTool(String glyph, LinearLayout parent, View.OnClickListener click) {
+        TextView b = new TextView(this); b.setText(glyph); b.setTextSize(22); b.setTextColor(Color.WHITE);
+        b.setPadding(12, 12, 12, 12); b.setVisibility(View.GONE); b.setOnClickListener(click); parent.addView(b); return b;
+    }
+    private void setEditorToolsVisible(boolean visible) {
+        int v = visible ? View.VISIBLE : View.GONE;
+        if (editorSettingsButton != null) editorSettingsButton.setVisibility(v);
+        if (editorDeleteButton != null) editorDeleteButton.setVisibility(v);
+        if (editorAddButton != null) editorAddButton.setVisibility(v);
+        if (editorDoneButton != null) editorDoneButton.setVisibility(v);
+    }
+    private void showTouchEditor() {
+        if (touchPad == null) return;
+        if (!touchPad.isEditMode()) {
+            editorPadWasVisible = touchPad.getVisibility() == View.VISIBLE;
+            touchPad.setVisibility(View.VISIBLE); int slot = slotFor(TOUCH_DEVICE, true); if (slot >= 0) sendPad(slot);
+            touchPad.setEditMode(true); setEditorToolsVisible(true);
+            if (editControlsButton != null) editControlsButton.setVisibility(View.GONE);
+            return;
+        }
+        showTouchEditorMenu();
+    }
+    private void finishTouchEditor() {
+        if (touchPad == null) return;
+        touchPad.saveLayout(); touchPad.setEditMode(false); setEditorToolsVisible(false);
+        if (editControlsButton != null) editControlsButton.setVisibility(View.VISIBLE);
+        if (!editorPadWasVisible) { touchPad.setVisibility(View.GONE); releaseSlot(TOUCH_DEVICE); }
+        else updateTouchPad();
+    }
+    private void showTouchEditorMenu() {
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.touch_editor_title)
+                .setItems(new String[] { S.t(R.string.touch_editor_save), S.t(R.string.touch_editor_done) }, (d, which) -> {
+                    if (which == 0) {
+                        touchPad.saveLayout(); android.widget.Toast.makeText(this, R.string.touch_editor_saved, android.widget.Toast.LENGTH_SHORT).show();
+                        showTouchEditorMenu();
+                    } else finishTouchEditor();
+                }).setOnCancelListener(d -> { }).show();
+    }
+    private static final String[] EDITOR_ACTION_NAMES = {
+            "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "L3", "R3",
+            "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "START", "BACK", "Left Stick", "Right Stick"
+    };
+    private static final int[] EDITOR_ACTION_BITS = {
+            TouchPad.A, TouchPad.B, TouchPad.X, TouchPad.Y, TouchPad.LB, TouchPad.RB,
+            TouchPad.LT, TouchPad.RT, TouchPad.L3, TouchPad.R3, TouchPad.DUP, TouchPad.DDOWN,
+            TouchPad.DLEFT, TouchPad.DRIGHT, TouchPad.START, TouchPad.BACK, TouchPad.STICK_L, TouchPad.STICK_R
+    };
+    private void showAddElementMenu() {
+        if (!touchPad.isEditMode()) showTouchEditor();
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.touch_editor_add)
+                .setItems(EDITOR_ACTION_NAMES, (d, index) -> {
+                    String label = EDITOR_ACTION_NAMES[index];
+                    if (EDITOR_ACTION_BITS[index] == TouchPad.LT) label = S.t(R.string.touch_lock);
+                    if (EDITOR_ACTION_BITS[index] == TouchPad.RT) label = S.t(R.string.touch_high);
+                    if (!touchPad.addButton(label, EDITOR_ACTION_BITS[index]))
+                        android.widget.Toast.makeText(this, R.string.touch_editor_limit, android.widget.Toast.LENGTH_SHORT).show();
+                }).show();
+    }
+    private void showSelectedElementSettings() {
+        if (touchPad.selectedLabel() == null) {
+            android.widget.Toast.makeText(this, R.string.touch_editor_select_size, android.widget.Toast.LENGTH_SHORT).show(); return;
+        }
+        android.widget.LinearLayout panel = new android.widget.LinearLayout(this);
+        panel.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = Math.round(18 * getResources().getDisplayMetrics().density); panel.setPadding(pad, pad, pad, 0);
+        android.widget.Spinner action = new android.widget.Spinner(this);
+        action.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_item, EDITOR_ACTION_NAMES));
+        int selected = 0;
+        for (int i = 0; i < EDITOR_ACTION_BITS.length; i++) if (EDITOR_ACTION_BITS[i] == touchPad.selectedBit()) { selected = i; break; }
+        action.setSelection(selected); panel.addView(action);
+        android.widget.TextView behaviorLabel = new android.widget.TextView(this); behaviorLabel.setText(R.string.touch_editor_behavior); panel.addView(behaviorLabel);
+        android.widget.Spinner behavior = new android.widget.Spinner(this);
+        behavior.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
+                new String[] { S.t(R.string.touch_editor_hold), S.t(R.string.touch_editor_toggle) }));
+        behavior.setSelection(touchPad.selectedToggleMode() ? 1 : 0);
+        behavior.setEnabled(touchPad.selectedBit() != TouchPad.STICK_L && touchPad.selectedBit() != TouchPad.STICK_R); panel.addView(behavior);
+        android.widget.TextView sizeLabel = new android.widget.TextView(this); sizeLabel.setText(R.string.touch_editor_size); panel.addView(sizeLabel);
+        android.widget.SeekBar size = new android.widget.SeekBar(this); size.setMax(100);
+        size.setProgress(Math.max(0, Math.min(100, Math.round((touchPad.selectedSize() - 0.025f) / 0.135f * 100f)))); panel.addView(size);
+        android.widget.TextView opacityLabel = new android.widget.TextView(this); opacityLabel.setText(R.string.touch_editor_opacity); panel.addView(opacityLabel);
+        android.widget.SeekBar opacity = new android.widget.SeekBar(this); opacity.setMax(100);
+        opacity.setProgress(Math.round(touchPad.selectedOpacity() * 100f)); panel.addView(opacity);
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.touch_editor_settings).setView(panel)
+                .setPositiveButton(R.string.btn_back, (d, w) -> {
+                    int i = action.getSelectedItemPosition();
+                    touchPad.setSelectedAction(EDITOR_ACTION_NAMES[i], EDITOR_ACTION_BITS[i]);
+                    touchPad.setSelectedToggleMode(behavior.isEnabled() && behavior.getSelectedItemPosition() == 1);
+                    touchPad.setSelectedSize(0.025f + size.getProgress() / 100f * 0.135f);
+                    touchPad.setSelectedOpacity(Math.max(8, opacity.getProgress()) / 100f); touchPad.saveLayout();
+                }).setNegativeButton(R.string.btn_cancel, null).show();
     }
 
     /** OOM-safe reader for the last 100 lines of acrecomp.log (at most 32 KiB). */
@@ -701,16 +1069,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** Shows the touch pad per the setting ("auto": only without a controller). */
     void updateTouchPad() {
         String mode = Launcher.get(prefs, "touch");
-        boolean show = started && (mode.equals("on") || (mode.equals("auto") && !anyGamepad()));
+        boolean show = started && (touchOverlayOverride ? touchOverlayUserState
+                : (mode.equals("on") || (mode.equals("auto") && !anyGamepad())));
         if (show && touchPad.getVisibility() != View.VISIBLE) {
             touchPad.setVisibility(View.VISIBLE);
-            int slot = slotFor(TOUCH_DEVICE, true);
-            if (slot >= 0) sendPad(slot);
+            int slot = slotFor(TOUCH_DEVICE, true); if (slot >= 0) sendPad(slot);
         } else if (!show && touchPad.getVisibility() == View.VISIBLE) {
-            touchPad.reset();
-            touchPad.setVisibility(View.GONE);
-            releaseSlot(TOUCH_DEVICE);
+            touchPad.reset(); touchPad.setVisibility(View.GONE); releaseSlot(TOUCH_DEVICE);
         }
+        if (padToggleButton != null) padToggleButton.setAlpha(show ? 1.0f : 0.45f);
     }
 
     /** Vibration from the game (XInputSetState, called on a game thread via JNI). */
