@@ -72,7 +72,7 @@ case 61:{*argumentCount=2;IDirect3DStateBlock9* object1=nullptr;HRESULT status=d
 case 62:{*argumentCount=2;return device->SetClipStatus(static_cast<const D3DCLIPSTATUS9*>(pointer(args[1])));}
 case 63:{*argumentCount=2;return device->GetClipStatus(static_cast<D3DCLIPSTATUS9*>(pointer(args[1])));}
 case 64:{*argumentCount=3;IDirect3DBaseTexture9* object2=nullptr;HRESULT status=device->GetTexture(static_cast<DWORD>(args[1]),args[2]?&object2:nullptr);if(args[2])write(args[2],SUCCEEDED(status)?wrapTexture(object2):0);return status;}
-case 65:{*argumentCount=3;return device->SetTexture(static_cast<DWORD>(args[1]),nativeObject<IDirect3DBaseTexture9>(args[2]));}
+case 65:{*argumentCount=3;auto texture=nativeObject<IDirect3DBaseTexture9>(args[2]);HRESULT status=device->SetTexture(static_cast<DWORD>(args[1]),texture);if(FAILED(status))NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","SetTexture failed stage=%u object=%08x type=%u result=%08x",args[1],args[2],unsigned(texture?texture->GetType():0),uint32_t(status));return status;}
 case 66:{*argumentCount=4;return device->GetTextureStageState(static_cast<DWORD>(args[1]),static_cast<D3DTEXTURESTAGESTATETYPE>(args[2]),static_cast<DWORD*>(pointer(args[3])));}
 case 67:{*argumentCount=4;return device->SetTextureStageState(static_cast<DWORD>(args[1]),static_cast<D3DTEXTURESTAGESTATETYPE>(args[2]),static_cast<DWORD>(args[3]));}
 case 68:{*argumentCount=4;return device->GetSamplerState(static_cast<DWORD>(args[1]),static_cast<D3DSAMPLERSTATETYPE>(args[2]),static_cast<DWORD*>(pointer(args[3])));}
