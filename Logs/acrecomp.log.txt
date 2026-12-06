@@ -1,0 +1,65 @@
+ACRecomp log started; game=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed; user=/storage/emulated/0/Android/data/ch.plum.acrecomp/files/user
+[0] runtime log: /storage/emulated/0/Android/data/ch.plum.acrecomp/files/user/acrecomp.log
+[0] DXVK_LOG_PATH: /storage/emulated/0/Android/data/ch.plum.acrecomp/files/user
+[0] AC_CPU_DXT: 0
+[0] Vulkan driver: Mesa Turnip ('Turnip Adreno (TM) 740', detected='')
+[0] device RAM: 11193 MB (DXVK maxAvailableMemory=2048 MB, lowRamMode=off)
+[0] guest space reserved at host 0x736fe00000 (host page 4096, thp on)
+[0] section .text    00401000 vsize 0127A7B3 raw 0127B000
+[0] section .rdata   0167C000 vsize 002452F7 raw 00246000
+[0] section .data    018C2000 vsize 001843B0 raw 0014D000
+[0] section .idata   01A47000 vsize 000024CE raw 00003000
+[0] section .tls     01A4A000 vsize 000003A2 raw 00001000
+[0] section _RDATA   01A4B000 vsize 000024FB raw 00003000
+[0] section .data1   01A4E000 vsize 000007C0 raw 00001000
+[0] section .rsrc    01A4F000 vsize 0016D765 raw 0016E000
+[0] static TLS template 01A4A000-01A4A2A1 zero 0 callbacks 0168010C
+[0] image /storage/emulated/0/Android/data/ch.plum.acrecomp/files/AssassinsCreed/AssassinsCreed_Dx9.exe base 00400000 size 017BD000 entry 00F9F445
+[0] bound 260 imports (4 without implementation; they stop when called)
+[4100] STATUS Image mapped (Lazy JIT, 27707 cached functions)
+[4100] ac_game_register: AC_DIAG_JUDY=(unset)
+[4100] lifted module binkw32.dll at 18000000 (0 relocations, 120 imports bound, 0 missing, 66 exports, 0 not lifted)
+[4100] GetProcAddress(kernel32.dll, IsProcessorFeaturePresent) -> FFE00570
+[4100] STATUS Running original entry point 00F9F445
+[4100] GetProcAddress(kernel32.dll, FlsAlloc) -> FFE00440
+[4100] GetProcAddress(kernel32.dll, FlsGetValue) -> FFE00460
+[4100] GetProcAddress(kernel32.dll, FlsSetValue) -> FFE00470
+[4100] GetProcAddress(kernel32.dll, FlsFree) -> FFE00450
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, InitializeCriticalSectionAndSpinCount) -> FFE00740
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] GetProcAddress(kernel32.dll, IsProcessorFeaturePresent) -> FFE00570
+[4100] SHGetSpecialFolderPathA(23) = C:\ProgramData
+[4100] SHGetSpecialFolderPathA(1A) = C:\Users\Player\AppData\Roaming
+[4100] CoCreateInstance({9A5EA990-...}) -> class not registered
+[4100] RegOpenKeyExA(80000002, SOFTWARE\Ubisoft\Assassin's Creed) -> found
+[4100] RegQueryValueExA(Language) -> Russian
+[4100] SetWindowsHookExA(id 13, proc 00401145, hmod 00400000, tid 0)
+[4100] GetProcAddress(kernel32.dll, EncodePointer) -> FFE00240
+[4100] GetProcAddress(kernel32.dll, DecodePointer) -> FFE00250
+[4100] CreateThread(start 00FA3B17, param 038423F0, flags 4) -> handle 00000144 tid 4104
+[4100] thread 4104 named 'Gear::AsynchDevice'
