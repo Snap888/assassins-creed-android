@@ -288,7 +288,19 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
         auto device=fastDev;
         switch(method){
         case 57:*argumentCount=3;return device->SetRenderState(static_cast<D3DRENDERSTATETYPE>(args[1]),args[2]);
-        case 65:*argumentCount=3;return device->SetTexture(args[1],nativeObject<IDirect3DBaseTexture9>(args[2]));
+        case 65:{*argumentCount=3;
+            auto texture=nativeObject<IDirect3DBaseTexture9>(args[2]);
+            auto view=compressionView(args[2]);
+            if(view.texture){
+                static std::atomic<uint32_t> setTextureLogCount{0};
+                uint32_t n=setTextureLogCount.fetch_add(1,std::memory_order_relaxed);
+                if(n<192)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+                    "D3D9 SetTexture stage=%u object=%08x fallback=1 format=%08x face=%u mip=%u size=%ux%u shadowValid=%u levels=%u",
+                    args[1],args[2],view.texture->format,view.face,view.level,
+                    view.texture->mipWidth(view.level),view.texture->mipHeight(view.level),
+                    view.texture->isValid(view.face,view.level)?1u:0u,view.texture->levels);
+            }
+            return device->SetTexture(args[1],texture);}
         case 67:*argumentCount=4;return device->SetTextureStageState(args[1],static_cast<D3DTEXTURESTAGESTATETYPE>(args[2]),args[3]);
         case 69:*argumentCount=4;return device->SetSamplerState(args[1],static_cast<D3DSAMPLERSTATETYPE>(args[2]),args[3]);
         case 81:*argumentCount=4;return device->DrawPrimitive(static_cast<D3DPRIMITIVETYPE>(args[1]),args[2],args[3]);
