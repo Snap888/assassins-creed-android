@@ -221,16 +221,17 @@ final class Launcher {
     }
 
     // settings: key, labelRes, values (stored), labelsRes (0 = native language names)
-    static final String[] SETTING_KEYS = { "lang", "driver", "fps", "touch", "log" };
-    static final int[] SETTING_LABELS = { R.string.set_lang, R.string.set_driver, R.string.set_fps, R.string.set_touch, R.string.set_log };
+    static final String[] SETTING_KEYS = { "lang", "driver", "fps", "touch", "log", "dxt" };
+    static final int[] SETTING_LABELS = { R.string.set_lang, R.string.set_driver, R.string.set_fps, R.string.set_touch, R.string.set_log, R.string.set_dxt };
     static final String[] SETTING_VALS = {
             "English|German|French|Italian|Spanish|Russian",
             "auto|turnip|system|custom",
             "30|60",
             "auto|on|off",
             "0|1",
+            "auto|cpu",
     };
-    static final int[] SETTING_VAL_LABELS = { R.string.set_lang_vals, R.string.set_driver_vals, R.string.set_fps_vals, R.string.set_touch_vals, R.string.set_log_vals };
+    static final int[] SETTING_VAL_LABELS = { R.string.set_lang_vals, R.string.set_driver_vals, R.string.set_fps_vals, R.string.set_touch_vals, R.string.set_log_vals, R.string.set_dxt_vals };
 
     static String get(SharedPreferences p, String key) {
         if (key.equals("lang") && !p.contains("lang")) return S.defaultLang();
