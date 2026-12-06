@@ -52,11 +52,9 @@
     <string name="btn_copy_log">"COPIAR REGISTRO (100 LÍNEAS)"</string>
     <string name="jit_cleared">"Caché JIT borrada (%1$d archivo(s) eliminado(s))."</string>
     <string name="log_copied">"Últimas 100 líneas copiadas al portapapeles."</string>
-x => [
-  ["set_lang_vals",x.names],
-  ["btn_install_driver",x.button],
-  ["driver_zip_hint",x.hint],
-  ["driver_installed",x.ok],
-  ["driver_install_failed",x.fail]
-].map(([k,v])=>`    <string name="${k}">"${v.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}"</string>`).join("\n")
+    <string name="set_lang_vals">"English|Deutsch|Français|Italiano|Español|Русский"</string>
+    <string name="btn_install_driver">"INSTALAR CONTROLADOR DESDE ZIP"</string>
+    <string name="driver_zip_hint">"El ZIP debe incluir libvulkan_freedreno.so o libvulkan_turnip.so para ARM64 y sus bibliotecas necesarias."</string>
+    <string name="driver_installed">"Controlador %1$s ARM64 instalado. Reinicia el juego para usarlo."</string>
+    <string name="driver_install_failed">"Error al instalar el controlador: %1$s"</string>
 </resources>
