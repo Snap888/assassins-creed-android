@@ -8,7 +8,7 @@ import android.os.LocaleList;
 import java.util.Locale;
 
 /**
- * UI texts in the chosen language (res/values*: English, German, French, Italian, Spanish).
+ * UI texts in the chosen language (res/values*: English, German, French, Italian, Spanish, Russian).
  * Matches the game's AC_LANGUAGE names ("English", "German", "French", "Italian", "Spanish").
  */
 final class S {
@@ -23,6 +23,7 @@ final class S {
             case "fr": return "French";
             case "it": return "Italian";
             case "es": return "Spanish";
+            case "ru": return "Russian";
             default: return "English";
         }
     }
@@ -32,6 +33,7 @@ final class S {
         if ("French".equals(lang)) return Locale.FRENCH;
         if ("Italian".equals(lang)) return Locale.ITALIAN;
         if ("Spanish".equals(lang)) return new Locale("es");
+        if ("Russian".equals(lang)) return new Locale("ru");
         return Locale.ENGLISH;
     }
 
