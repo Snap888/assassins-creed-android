@@ -80,7 +80,7 @@
     <string name="overlay_analog">Sticks y cámara</string>
     <string name="hud_settings">Información del HUD</string>
     <string name="hud_fps">FPS</string>
-    <string name="hud_driver">Controlador Vulkan</string>
+    <string name="hud_driver">Versión del controlador</string>
     <string name="hud_renderer">Renderizador</string>
     <string name="hud_gpu_temp">Temperatura de GPU</string>
     <string name="hud_cpu_temp">Temperatura de CPU</string>
@@ -89,7 +89,7 @@
     <string name="hud_gpu_load">Carga de GPU</string>
     <string name="hud_battery_level">Nivel de batería</string>
     <string name="hud_fps_value">FPS: %1$.1f</string>
-    <string name="hud_driver_value">Controlador: %1$s</string>
+    <string name="hud_driver_value">Versión del controlador: %1$s</string>
     <string name="hud_renderer_value">Renderizador: DXVK / Vulkan</string>
     <string name="hud_temp_value">Temp. %1$s: %2$s</string>
     <string name="hud_load_value">Carga %1$s: %2$s</string>
@@ -101,6 +101,8 @@
     <string name="analog_camera_sensitivity">Sensibilidad de cámara</string>
     <string name="analog_camera_deadzone">Zona muerta de cámara (%)</string>
     <string name="hud_battery_load">Corriente / carga de batería</string>
+    <string name="hud_gpu_time">Tiempo de GPU</string>
+    <string name="hud_gpu_time_value">Tiempo de GPU: %1$s</string>
     <string name="hud_ram">Uso de RAM</string>
     <string name="hud_ram_value">RAM: %1$s</string>
     <string name="hud_current_value">Corriente de batería: %1$s</string>
