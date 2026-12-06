@@ -297,13 +297,48 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
     // Fast path for the hot IDirect3DDevice9 per-draw/state methods (95%+ of all calls).
     if(__builtin_expect(kind==2&&args[0]==fastDevAddr&&fastDev!=nullptr&&method>17,1)){
         auto device=fastDev;
+        // The hot path bypasses d3d9_device_methods.inc; keep texture diagnostics here.
+        static uint32_t boundTextures[16]{};
+        static std::atomic<uint32_t> setTextureFastLogCount{0},drawFastLogCount{0};
         switch(method){
         case 57:*argumentCount=3;return device->SetRenderState(static_cast<D3DRENDERSTATETYPE>(args[1]),args[2]);
-        case 65:*argumentCount=3;return device->SetTexture(args[1],nativeObject<IDirect3DBaseTexture9>(args[2]));
+        case 65:{
+            *argumentCount=3;uint32_t stage=args[1],handle=args[2];
+            auto texture=nativeObject<IDirect3DBaseTexture9>(handle);
+            HRESULT status=device->SetTexture(stage,texture);
+            if(stage<16)boundTextures[stage]=handle;
+            uint32_t n=setTextureFastLogCount.fetch_add(1,std::memory_order_relaxed);
+            if(n<96||FAILED(status)){
+                D3DSURFACE_DESC desc{};HRESULT ds=D3DERR_INVALIDCALL;
+                D3DRESOURCETYPE type=texture?texture->GetType():D3DRTYPE_SURFACE;
+                if(texture&&type==D3DRTYPE_TEXTURE)ds=static_cast<IDirect3DTexture9*>(texture)->GetLevelDesc(0,&desc);
+                else if(texture&&type==D3DRTYPE_CUBETEXTURE)ds=static_cast<IDirect3DCubeTexture9*>(texture)->GetLevelDesc(0,&desc);
+                auto view=compressionView(handle);
+                NFS_RUNTIME_LOG(FAILED(status)?ANDROID_LOG_WARN:ANDROID_LOG_INFO,"D3D9",
+                    "SetTexture fast #%u stage=%u object=%08x type=%u size=%ux%u nativeFmt=%08x originalFmt=%08x cpuFallback=%u desc=%08x result=%08x",
+                    n,stage,handle,unsigned(type),desc.Width,desc.Height,unsigned(desc.Format),
+                    view.texture?view.texture->format:uint32_t(desc.Format),view.texture?1u:0u,uint32_t(ds),uint32_t(status));
+            }
+            return status;
+        }
         case 67:*argumentCount=4;return device->SetTextureStageState(args[1],static_cast<D3DTEXTURESTAGESTATETYPE>(args[2]),args[3]);
         case 69:*argumentCount=4;return device->SetSamplerState(args[1],static_cast<D3DSAMPLERSTATETYPE>(args[2]),args[3]);
-        case 81:*argumentCount=4;return device->DrawPrimitive(static_cast<D3DPRIMITIVETYPE>(args[1]),args[2],args[3]);
-        case 82:*argumentCount=7;return device->DrawIndexedPrimitive(static_cast<D3DPRIMITIVETYPE>(args[1]),int32_t(args[2]),args[3],args[4],args[5],args[6]);
+        case 81:{
+            *argumentCount=4;HRESULT status=device->DrawPrimitive(static_cast<D3DPRIMITIVETYPE>(args[1]),args[2],args[3]);
+            uint32_t n=drawFastLogCount.fetch_add(1,std::memory_order_relaxed);
+            if(n<64||FAILED(status))NFS_RUNTIME_LOG(FAILED(status)?ANDROID_LOG_WARN:ANDROID_LOG_INFO,"D3D9",
+                "DrawPrimitive fast #%u type=%u start=%u count=%u textures=%08x,%08x,%08x,%08x result=%08x",
+                n,args[1],args[2],args[3],boundTextures[0],boundTextures[1],boundTextures[2],boundTextures[3],uint32_t(status));
+            return status;
+        }
+        case 82:{
+            *argumentCount=7;HRESULT status=device->DrawIndexedPrimitive(static_cast<D3DPRIMITIVETYPE>(args[1]),int32_t(args[2]),args[3],args[4],args[5],args[6]);
+            uint32_t n=drawFastLogCount.fetch_add(1,std::memory_order_relaxed);
+            if(n<64||FAILED(status))NFS_RUNTIME_LOG(FAILED(status)?ANDROID_LOG_WARN:ANDROID_LOG_INFO,"D3D9",
+                "DrawIndexedPrimitive fast #%u type=%u base=%d min=%u vertices=%u start=%u count=%u textures=%08x,%08x,%08x,%08x result=%08x",
+                n,args[1],int32_t(args[2]),args[3],args[4],args[5],args[6],boundTextures[0],boundTextures[1],boundTextures[2],boundTextures[3],uint32_t(status));
+            return status;
+        }
         case 87:*argumentCount=2;return device->SetVertexDeclaration(nativeObject<IDirect3DVertexDeclaration9>(args[1]));
         case 92:*argumentCount=2;return device->SetVertexShader(nativeObject<IDirect3DVertexShader9>(args[1]));
         case 94:*argumentCount=4;return device->SetVertexShaderConstantF(args[1],static_cast<const float*>(pointer(args[2])),args[3]);
