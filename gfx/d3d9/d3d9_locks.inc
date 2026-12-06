@@ -92,8 +92,18 @@ void copyLockBack(uint32_t address,uint32_t subresource){
         for(uint32_t row=0;row<data.rows;++row)std::memcpy(raw.data()+offset+row*data.pitch,static_cast<const uint8_t*>(pointer(data.guest))+row*data.pitch,data.rowBytes);
         uint32_t width=texture.mipWidth(data.compressed.level),height=texture.mipHeight(data.compressed.level);
         auto pixels=decodeDXT(texture.mode(),width,height,raw.data(),raw.size());
+        static std::atomic<uint32_t> dxtDecodeLogCount{0};
+        uint32_t decodeLog=dxtDecodeLogCount.fetch_add(1,std::memory_order_relaxed);
+        if(decodeLog<96)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+            "D3D9 DXT Decode format=%08x mode=%u face=%u mip=%u size=%ux%u rect=%ld,%ld-%ld,%ld nativePitch=%u bytes=%zu",
+            texture.format,texture.mode(),data.compressed.face,data.compressed.level,width,height,
+            long(data.rectangle.left),long(data.rectangle.top),long(data.rectangle.right),long(data.rectangle.bottom),
+            data.nativePitch,raw.size());
         for(int32_t row=0;row<data.rectangle.bottom-data.rectangle.top;++row)
             std::memcpy(static_cast<uint8_t*>(data.native)+row*data.nativePitch,pixels.data()+((size_t(data.rectangle.top)+row)*width+data.rectangle.left)*4,(data.rectangle.right-data.rectangle.left)*4);
+        if(decodeLog<96)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+            "D3D9 DXT Upload complete format=%08x mip=%u firstRGBA=%u,%u,%u,%u",
+            texture.format,data.compressed.level,unsigned(pixels[0]),unsigned(pixels[1]),unsigned(pixels[2]),unsigned(pixels[3]));
     }
     if(data.buffer)lockStats.ns+=lockClock()-t0;
 }
