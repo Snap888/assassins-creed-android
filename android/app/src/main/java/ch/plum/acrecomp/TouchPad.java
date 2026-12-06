@@ -15,15 +15,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 
 /**
- * On-screen Xbox-style FPS gamepad overlay for Far Cry 2:
- *   - left: floating analog stick (move / drive), wherever the thumb drags in the lower-left area
- *   - right: dragging on free screen turns the camera (right stick, proportional to drag speed);
- *     dragging while holding FIRE or AIM also steers the camera for effortless one-thumb shooting
- *   - smart menu tap-through: short taps anywhere on free screen (not on a button) are forwarded
- *     as Windows mouse clicks so Far Cry 2's PC menus can be tapped directly
- *   - FPS controls: FIRE (RT, momentary hold), AIM (LT, momentary hold), A (Jump / Menu OK),
- *     B (Crouch), X (Reload / Use), Y (Weapon), LB (Heal), RB (Grenade), L3 (Sprint),
- *     D-pad (Menu nav / Weapons), BACK (Map), START (Pause / Back)
+ * Configurable on-screen XInput gamepad for the Assassin's Creed Android port.
+ * The left side is a floating movement stick; the right side controls camera look.
+ * Short free-screen taps are forwarded to the Windows mouse so game menus remain touchable.
+ * Button positions, sizes, opacity, actions and hold/toggle behavior are persisted per install.
+ * Analog movement and camera modes, sensitivity and dead zones are also user-configurable.
  */
 public class TouchPad extends View {
     public interface Listener {
