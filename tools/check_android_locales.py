@@ -6,7 +6,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1] / "android/app/src/main/res"
-PLACEHOLDER = re.compile(r"%(?:[0-9]+\\$)?[-#+ 0,(<]*[0-9]*(?:\\.[0-9]+)?[a-zA-Z%]")
+PLACEHOLDER = re.compile(r"%(?:[0-9]+\$)?[-#+ 0,(<]*[0-9]*(?:\.[0-9]+)?[a-zA-Z%]")
 
 def load(path):
     root = ET.parse(path).getroot()
