@@ -234,6 +234,8 @@ final class Launcher {
     static final int[] SETTING_VAL_LABELS = { R.string.set_lang_vals, R.string.set_driver_vals, R.string.set_fps_vals, R.string.set_touch_vals, R.string.set_log_vals, R.string.set_dxt_vals };
 
     static String get(SharedPreferences p, String key) {
+        // First-run devices use software DXT decoding by default; users can switch to Auto in Settings.
+        if (key.equals("dxt") && !p.contains("dxt")) return "cpu";
         if (key.equals("lang") && !p.contains("lang")) return S.defaultLang();
         for (int i = 0; i < SETTING_KEYS.length; i++)
             if (SETTING_KEYS[i].equals(key)) return p.getString(key, SETTING_VALS[i].split("\\|")[0]);
