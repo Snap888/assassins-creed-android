@@ -217,7 +217,7 @@ D3DPRESENT_PARAMETERS presentation(uint32_t address){
 #include "d3d9_locks.inc"
 bool compressedFormat(D3DFORMAT format){return format>=D3DFMT_DXT1&&format<=D3DFMT_DXT5;}
 extern "C" const char* acGetVulkanDriverSummary(void);
-bool preferCpuDxtForKnownTurnipBug(){
+bool preferCpuDxtForAdreno740Turnip(){
     const char* summary=acGetVulkanDriverSummary();
     if(!summary||!std::strstr(summary,"Turnip")||!std::strstr(summary,"Adreno (TM) 740"))return false;
     const char* forceNative=std::getenv("AC_DXT_FORCE_NATIVE");
@@ -229,7 +229,7 @@ bool preferCpuDxtForKnownTurnipBug(){
 D3DFORMAT nativeTextureFormat(IDirect3DDevice9* device,D3DFORMAT format,DWORD usage,D3DRESOURCETYPE type){
     if(!compressedFormat(format)||(usage&(D3DUSAGE_RENDERTARGET|D3DUSAGE_DEPTHSTENCIL)))return format;
     const char* cpuDxtEnv=std::getenv("AC_CPU_DXT");
-    if(forceCpuTextures.load()||(cpuDxtEnv&&(*cpuDxtEnv=='1'||*cpuDxtEnv=='y'||*cpuDxtEnv=='Y')))
+    if(forceCpuTextures.load()||(cpuDxtEnv&&(*cpuDxtEnv=='1'||*cpuDxtEnv=='y'||*cpuDxtEnv=='Y'))||preferCpuDxtForAdreno740Turnip())
         return D3DFMT_A8B8G8R8;
     IDirect3D9* d3d=nullptr;D3DDEVICE_CREATION_PARAMETERS parameters{};D3DDISPLAYMODE mode{};
     if(FAILED(device->GetDirect3D(&d3d)))return format;
