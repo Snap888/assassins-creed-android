@@ -217,7 +217,9 @@ D3DPRESENT_PARAMETERS presentation(uint32_t address){
 bool compressedFormat(D3DFORMAT format){return format>=D3DFMT_DXT1&&format<=D3DFMT_DXT5;}
 D3DFORMAT nativeTextureFormat(IDirect3DDevice9* device,D3DFORMAT format,DWORD usage,D3DRESOURCETYPE type){
     if(!compressedFormat(format)||(usage&(D3DUSAGE_RENDERTARGET|D3DUSAGE_DEPTHSTENCIL)))return format;
-    if(forceCpuTextures.load())return D3DFMT_A8B8G8R8;
+    const char* cpuDxtEnv=std::getenv("AC_CPU_DXT");
+    if(forceCpuTextures.load()||(cpuDxtEnv&&(*cpuDxtEnv=='1'||*cpuDxtEnv=='y'||*cpuDxtEnv=='Y')))
+        return D3DFMT_A8B8G8R8;
     IDirect3D9* d3d=nullptr;D3DDEVICE_CREATION_PARAMETERS parameters{};D3DDISPLAYMODE mode{};
     if(FAILED(device->GetDirect3D(&d3d)))return format;
     device->GetCreationParameters(&parameters);d3d->GetAdapterDisplayMode(parameters.AdapterOrdinal,&mode);
@@ -413,6 +415,8 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
         case 23:{*argumentCount=9;if(args[8])throw std::runtime_error("Shared texture handle pending");if(!args[7])return D3DERR_INVALIDCALL;
             auto original=static_cast<D3DFORMAT>(args[5]),format=nativeTextureFormat(device,original,args[4],D3DRTYPE_TEXTURE);IDirect3DTexture9* texture=nullptr;
             HRESULT status=device->CreateTexture(args[1],args[2],args[3],args[4],format,static_cast<D3DPOOL>(args[6]),&texture,nullptr);
+            if(compressedFormat(original))NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 CreateTexture %ux%u levels=%u usage=%08x format=%08x nativeFormat=%08x pool=%u status=%08x",
+                args[1],args[2],args[3],args[4],unsigned(original),unsigned(format),args[6],uint32_t(status));
             uint32_t address=SUCCEEDED(status)?wrap(texture,Kind::Texture):0;
             if(address&&format!=original){objects.at(address).compressed.texture=std::make_shared<CompressedTexture>(original,args[1],args[2],texture->GetLevelCount(),1);NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","CPU DXT fallback texture %ux%u format=%u",args[1],args[2],original);}
             write(args[7],address);return status;}
