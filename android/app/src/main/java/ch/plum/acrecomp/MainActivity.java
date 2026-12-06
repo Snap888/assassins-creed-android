@@ -74,7 +74,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private Launcher launcher;
     private SharedPreferences prefs;
     private volatile GameImporter importer;
-    static final int REQ_TREE = 11, REQ_ZIP = 12;
+    static final int REQ_TREE = 11, REQ_ZIP = 12, REQ_DRIVER_ZIP = 13;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private static boolean started;      // the game runs once per process, whatever happens to the activity
     private boolean surfaceReady, startPending, overlayPinned, resumed;
@@ -223,6 +223,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             @Override public void play() { startGame(); }
             @Override public void importFolder() { pickFolder(); }
             @Override public void importZip() { pickZip(); }
+            @Override public void installDriverZip() { pickDriverZip(); }
             @Override public void cancelImport() { GameImporter im = importer; if (im != null) im.cancel(); }
             @Override public void onLanguageChanged(String lang) {
                 S.apply(MainActivity.this, lang);
@@ -449,8 +450,36 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "application/zip", "application/x-zip-compressed", "application/octet-stream" });
         try { startActivityForResult(i, REQ_ZIP); } catch (Exception e) { launcher.importFinished(false, S.f(R.string.no_picker, e.getMessage())); }
     }
+    void pickDriverZip() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "application/zip", "application/x-zip-compressed", "application/octet-stream" });
+        try { startActivityForResult(i, REQ_DRIVER_ZIP); }
+        catch (Exception e) { launcher.setStatusNotice(S.f(R.string.driver_install_failed, e.getMessage())); }
+    }
+
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_DRIVER_ZIP) {
+            if (res != RESULT_OK || data == null || data.getData() == null) return;
+            Uri driverUri = data.getData();
+            new Thread(() -> {
+                DriverInstaller.Result result = DriverInstaller.install(getContentResolver(), driverUri, new File(getFilesDir(), "vulkan-drivers"));
+                ui.post(() -> {
+                    if (result.ok) {
+                        prefs.edit().putString("driver", "custom")
+                                .putString("vk_driver_dir", result.directory)
+                                .putString("vk_driver_lib", result.library).apply();
+                        launcher.setStatusNotice(S.f(R.string.driver_installed, result.kind));
+                        launcher.refreshTexts();
+                    } else {
+                        launcher.setStatusNotice(S.f(R.string.driver_install_failed, result.message));
+                    }
+                });
+            }, "driver-zip-install").start();
+            return;
+        }
         if (res != RESULT_OK || data == null || data.getData() == null) { launcher.showImport(); return; }
         Uri uri = data.getData();
         long zipSize = -1;
@@ -520,7 +549,19 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         requestRefreshRate(surfaceHolderSurface());
         if (thermalCapFps > 0) nativeSetMaxFps(thermalCapFps);
         if (!envs.contains(";AC_LANGUAGE=")) nativeSetEnv("AC_LANGUAGE", Launcher.get(prefs, "lang"));
-        if (!envs.contains(";AC_VK_DRIVER=")) nativeSetEnv("AC_VK_DRIVER", Launcher.get(prefs, "driver"));
+        if (!envs.contains(";AC_VK_DRIVER=")) {
+            String selectedDriver = Launcher.get(prefs, "driver");
+            if ("custom".equals(selectedDriver)) {
+                String driverDir = prefs.getString("vk_driver_dir", "");
+                String driverLib = prefs.getString("vk_driver_lib", "");
+                File library = driverDir.isEmpty() || driverLib.isEmpty() ? null : new File(driverDir, driverLib);
+                if (library != null && library.isFile()) {
+                    nativeSetEnv("AC_VK_DRIVER_DIR", driverDir);
+                    nativeSetEnv("AC_VK_DRIVER_LIB", driverLib);
+                } else selectedDriver = "system";
+            }
+            nativeSetEnv("AC_VK_DRIVER", selectedDriver);
+        }
         File user = userDir();
         File temp = new File(getCacheDir(), "temp");
         user.mkdirs(); temp.mkdirs();
