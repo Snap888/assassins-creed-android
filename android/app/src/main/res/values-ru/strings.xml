@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- UI texts of the start screen and touch pad. Translations: values-de, values-fr, values-it, values-es, values-ru.
+     "|"-separated strings are the choices of one setting, in the order the code expects. -->
+<resources>
+    <string name="app_subtitle">"Assassin\\'s Creed (PC) · Android · статическая рекомпиляция"</string>
+    <string name="app_subtitle_lazy">"Assassin\\'s Creed (PC) · Android · Lazy JIT"</string>
+    <string name="btn_clear_jit">"ОЧИСТИТЬ КЭШ JIT"</string>
+    <string name="btn_clear_jit_size">"ОЧИСТИТЬ КЭШ JIT (%1$s)"</string>
+    <string name="btn_copy_log">"КОПИРОВАТЬ ЖУРНАЛ (100 СТРОК)"</string>
+    <string name="jit_cleared">"Кэш JIT очищен (удалено файлов: %1$d)."</string>
+    <string name="log_copied">"Последние 100 строк журнала скопированы в буфер обмена."</string>
+    <string name="version">"Версия %1$s"</string>
+    <string name="status_ready">"Игровые данные готовы"</string>
+    <string name="status_none">"Игровые данные отсутствуют"</string>
+    <string name="status_importing">"Импорт игровых данных …"</string>
+    <string name="status_counting">"Подсчёт файлов …"</string>
+    <string name="status_import_failed">"Импорт не завершён"</string>
+    <string name="import_eta">" · осталось %1$d:%2</string>d"</string>
+    <string name="import_progress">"%1$.2f / %2$.2f ГБ · %3$.0f МБ/с%4$s\n%5$s"</string>
+    <string name="btn_play">"ИГРАТЬ"</string>
+    <string name="btn_import">"ИМПОРТИРОВАТЬ ДАННЫЕ ИГРЫ"</string>
+    <string name="btn_reimport">"ИМПОРТИРОВАТЬ ДАННЫЕ ПОВТОРНО"</string>
+    <string name="btn_settings">"НАСТРОЙКИ"</string>
+    <string name="btn_quit">"ВЫХОД"</string>
+    <string name="btn_cancel">"ОТМЕНА"</string>
+    <string name="btn_back">"НАЗАД"</string>
+    <string name="import_info">"Выберите папку с вашей ПК-версией Assassin\\'s Creed (Director\\'s Cut, GOG 1.02; папка с AssassinsCreed_Dx9.exe и файлами DataPC*.forge) или ZIP-архив этой папки. Копируются только необходимые игре файлы (около 6,5 ГБ)."</string>
+    <string name="btn_pick_folder">"ВЫБРАТЬ ПАПКУ"</string>
+    <string name="btn_pick_zip">"ВЫБРАТЬ ZIP-АРХИВ"</string>
+    <string name="setting_line">"%1$s:  %2$s"</string>
+    <string name="set_lang">"Язык"</string>
+    <string name="set_driver">"Драйвер Vulkan"</string>
+    <string name="set_driver_vals">"Авто (Turnip)|Turnip|Системный|Свой (ZIP)"</string>
+    <string name="set_fps">"Частота кадров"</string>
+    <string name="set_fps_vals">"30 fps (рекомендуется, как в оригинале)|60 fps (возможны просадки в толпе)"</string>
+    <string name="set_touch">"Сенсорное управление"</string>
+    <string name="set_touch_vals">"автоматически (без геймпада)|всегда|выкл."</string>
+    <string name="set_log">"Журнал при запуске"</string>
+    <string name="set_log_vals">"выкл.|показать"</string>
+    <string name="settings_note">"Выбранный язык применяется к главному экрану, текстам и субтитрам игры. Озвучка зависит от файлов вашей версии игры. Графика, звук и управление настраиваются внутри игры (Главное меню → Настройки)."</string>
+    <string name="need_game">"Для игры нужна ваша собственная ПК-версия Assassin\\'s Creed (GOG, Director\\'s Cut 1.02). Приложение не содержит игровых данных: импортируйте папку игры один раз, после этого запускайте игру отсюда."</string>
+    <string name="checking">"Проверка …"</string>
+    <string name="ready_detail">"Версия ПК 1.02 (GOG) · %1$.1f ГБ"</string>
+    <string name="exe_wrong">"AssassinsCreed_Dx9.exe не соответствует ожидаемой версии. Импортируйте игру повторно."</string>
+    <string name="data_present">"Игровые данные найдены."</string>
+    <string name="no_picker">"Системный выбор файлов недоступен: %1$s"</string>
+    <string name="imp_no_exe_dir">"В этой папке нет AssassinsCreed_Dx9.exe. Выберите папку с установленной Assassin\\'s Creed."</string>
+    <string name="imp_no_exe_zip">"В ZIP-архиве нет AssassinsCreed_Dx9.exe."</string>
+    <string name="imp_no_space">"Недостаточно свободного места: требуется около %1$.1f ГБ, свободно %2$.1f ГБ."</string>
+    <string name="imp_cancelled">"Импорт отменён."</string>
+    <string name="imp_failed">"Ошибка импорта: %1$s"</string>
+    <string name="imp_wrong_exe">"Файл AssassinsCreed_Dx9.exe не подходит для этого порта (ожидается GOG PC 1.02, SHA-256 %1$s…, найдено %2$s…)."</string>
+    <string name="imp_incomplete">"Импорт неполный: отсутствует DataPC.forge."</string>
+    <string name="imp_done">"Игровые данные импортированы: файлов — %1$d, объём — %2$.1f ГБ."</string>
+    <string name="touch_high">"ВЫСОКО"</string>
+    <string name="touch_lock">"ЗАХВАТ"</string>
+    <string name="set_lang_vals">"English|Deutsch|Français|Italiano|Español|Русский"</string>
+    <string name="btn_install_driver">"УСТАНОВИТЬ ДРАЙВЕР ИЗ ZIP"</string>
+    <string name="driver_zip_hint">"ZIP должен содержать ARM64-библиотеку libvulkan_freedreno.so или libvulkan_turnip.so и необходимые зависимости."</string>
+    <string name="driver_installed">"Драйвер %1$s для ARM64 установлен. Перезапустите игру, чтобы применить его."</string>
+    <string name="driver_install_failed">"Не удалось установить драйвер: %1$s"</string>
+</resources>
