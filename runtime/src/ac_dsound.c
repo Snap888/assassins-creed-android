@@ -178,15 +178,15 @@ static void mix(float *out, uint32_t frames) {
     int active = 0;
     for (int i = 0; i < MAX_VOICES; i++) if (g_ds.voices[i] && g_ds.voices[i]->playing) active++;
     pthread_mutex_unlock(&g_ds.mu);
-    /* health line every 10 s: how many buffers play and how loud the mix is (evidence that the
-     * game's sound reaches the output; AC_AUDIO_STATS=0 turns it off) */
+    /* Mixer peak is not proof of hardware output: the supervisor also mixes into scratch
+     * while AAudio is disconnected. AAudio callback/output state is logged separately. */
     static uint64_t frames_total, next_report = MIX_RATE * 10ull; static float peak; static int stats = -1;
     if (stats < 0) { const char *e = getenv("AC_AUDIO_STATS"); stats = !(e && *e == '0'); }
     for (uint32_t i = 0; i < 2 * frames; i++) { float a = fabsf(out[i]); if (a > peak) peak = a; }
     frames_total += frames;
     if (stats && frames_total >= next_report) {
         next_report += MIX_RATE * 10ull;
-        TM_INFO("DirectSound: %d buffers playing, mix peak %.3f (last 10 s)", active, peak);
+        TM_INFO("DirectSound: mixer buffers=%d peak=%.3f (last 10 s; output verified separately)", active, peak);
         peak = 0;
     }
     for (uint32_t i = 0; i < 2 * frames; i++) { float v = out[i]; out[i] = v > 1.0f ? 1.0f : v < -1.0f ? -1.0f : v; }
@@ -214,10 +214,28 @@ static volatile int g_aa_restart;
 static volatile uint64_t g_aa_last_cb;
 static uint64_t now_ns(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec; }
 static aaudio_data_callback_result_t aa_cb(AAudioStream *s, void *u, void *data, int32_t frames) {
-    (void)s; (void)u;
+    (void)u;
     g_aa_last_cb = now_ns();
-    if (g_paused) memset(data, 0, sizeof(float) * 2 * (size_t)frames);
-    else mix((float *)data, (uint32_t)frames);
+    if (AAudioStream_getFormat(s) == AAUDIO_FORMAT_PCM_I16) {
+        int16_t *dst = (int16_t *)data;
+        static float tmp[2 * 1024];
+        while (frames > 0) {
+            uint32_t n = (uint32_t)(frames > 1024 ? 1024 : frames);
+            if (g_paused) memset(tmp, 0, sizeof(float) * 2 * n);
+            else mix(tmp, n);
+            for (uint32_t i = 0; i < 2 * n; ++i) {
+                float v = tmp[i];
+                if (v > 1.0f) v = 1.0f;
+                if (v < -1.0f) v = -1.0f;
+                dst[i] = (int16_t)(v * 32767.0f);
+            }
+            dst += 2 * n;
+            frames -= (int32_t)n;
+        }
+    } else {
+        if (g_paused) memset(data, 0, sizeof(float) * 2 * (size_t)frames);
+        else mix((float *)data, (uint32_t)frames);
+    }
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 static void aa_err(AAudioStream *s, void *u, aaudio_result_t err) {
@@ -227,24 +245,36 @@ static void aa_err(AAudioStream *s, void *u, aaudio_result_t err) {
 }
 static int open_output(void) {
     AAudioStreamBuilder *bld = NULL; AAudioStream *st = NULL;
-    if (AAudio_createStreamBuilder(&bld) != AAUDIO_OK) return 0;
+    aaudio_result_t result = AAudio_createStreamBuilder(&bld);
+    if (result != AAUDIO_OK) { TM_WARN("DirectSound: AAudio builder failed: %d (%s)", result, AAudio_convertResultToText(result)); return 0; }
     AAudioStreamBuilder_setDirection(bld, AAUDIO_DIRECTION_OUTPUT);
-    AAudioStreamBuilder_setFormat(bld, AAUDIO_FORMAT_PCM_FLOAT);
     AAudioStreamBuilder_setChannelCount(bld, 2);
     AAudioStreamBuilder_setSampleRate(bld, MIX_RATE);
     AAudioStreamBuilder_setPerformanceMode(bld, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
     AAudioStreamBuilder_setUsage(bld, AAUDIO_USAGE_GAME);
-    AAudioStreamBuilder_setContentType(bld, AAUDIO_CONTENT_TYPE_SONIFICATION);
+    AAudioStreamBuilder_setContentType(bld, AAUDIO_CONTENT_TYPE_MUSIC);
     AAudioStreamBuilder_setDataCallback(bld, aa_cb, NULL);
     AAudioStreamBuilder_setErrorCallback(bld, aa_err, NULL);
-    int ok = AAudioStreamBuilder_openStream(bld, &st) == AAUDIO_OK;
+    const aaudio_format_t formats[] = { AAUDIO_FORMAT_PCM_FLOAT, AAUDIO_FORMAT_PCM_I16 };
+    for (unsigned i = 0; i < sizeof(formats) / sizeof(formats[0]); ++i) {
+        AAudioStreamBuilder_setFormat(bld, formats[i]);
+        result = AAudioStreamBuilder_openStream(bld, &st);
+        if (result == AAUDIO_OK && st) break;
+        TM_WARN("DirectSound: AAudio open format=%d failed: %d (%s)", formats[i], result, AAudio_convertResultToText(result));
+        st = NULL;
+    }
     AAudioStreamBuilder_delete(bld);
-    if (!ok) return 0;
+    if (!st) return 0;
     int32_t burst = AAudioStream_getFramesPerBurst(st);
     if (burst > 0) AAudioStream_setBufferSizeInFrames(st, burst * 4);
-    if (AAudioStream_requestStart(st) != AAUDIO_OK) { AAudioStream_close(st); return 0; }
+    result = AAudioStream_requestStart(st);
+    if (result != AAUDIO_OK) {
+        TM_WARN("DirectSound: AAudio start failed: %d (%s)", result, AAudio_convertResultToText(result));
+        AAudioStream_close(st); return 0;
+    }
     g_aa = st;
-    TM_INFO("DirectSound: AAudio output %d Hz stereo float (burst %d)", AAudioStream_getSampleRate(st), burst);
+    TM_INFO("DirectSound: AAudio output started rate=%d channels=%d format=%d burst=%d",
+        AAudioStream_getSampleRate(st), AAudioStream_getChannelCount(st), AAudioStream_getFormat(st), burst);
     return 1;
 }
 static void *supervisor_main(void *arg) {

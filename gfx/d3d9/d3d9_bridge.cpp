@@ -20,6 +20,7 @@
 #include <chrono>
 #include <thread>
 #include <cstdlib>
+#include <cstdio>
 
 extern "C" IDirect3D9* Direct3DCreate9(UINT sdk);
 extern "C" void dxvkAndroidSetWindow(ANativeWindow* window);
@@ -223,8 +224,14 @@ D3DFORMAT nativeTextureFormat(IDirect3DDevice9* device,D3DFORMAT format,DWORD us
     IDirect3D9* d3d=nullptr;D3DDEVICE_CREATION_PARAMETERS parameters{};D3DDISPLAYMODE mode{};
     if(FAILED(device->GetDirect3D(&d3d)))return format;
     device->GetCreationParameters(&parameters);d3d->GetAdapterDisplayMode(parameters.AdapterOrdinal,&mode);
-    HRESULT supported=d3d->CheckDeviceFormat(parameters.AdapterOrdinal,parameters.DeviceType,mode.Format,usage,type,format);d3d->Release();
-    return SUCCEEDED(supported)?format:D3DFMT_A8B8G8R8;
+    HRESULT supported=d3d->CheckDeviceFormat(parameters.AdapterOrdinal,parameters.DeviceType,mode.Format,usage,type,format);
+    const bool nativeSupported=SUCCEEDED(supported);
+    NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+        "D3D9 DXT capability format=%08x usage=%08x type=%u adapterFormat=%08x check=%08x result=%s",
+        unsigned(format),unsigned(usage),unsigned(type),unsigned(mode.Format),uint32_t(supported),
+        nativeSupported?"native-BC":"CPU-RGBA");
+    d3d->Release();
+    return nativeSupported?format:D3DFMT_A8B8G8R8;
 }
 void describeOriginal(uint32_t address,D3DSURFACE_DESC* desc){auto view=compressionView(address);if(view.texture&&desc)desc->Format=static_cast<D3DFORMAT>(view.texture->format);}
 }
@@ -288,11 +295,59 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
         auto device=fastDev;
         switch(method){
         case 57:*argumentCount=3;return device->SetRenderState(static_cast<D3DRENDERSTATETYPE>(args[1]),args[2]);
-        case 65:*argumentCount=3;return device->SetTexture(args[1],nativeObject<IDirect3DBaseTexture9>(args[2]));
+        case 65:{*argumentCount=3;
+            auto texture=nativeObject<IDirect3DBaseTexture9>(args[2]);
+            auto view=compressionView(args[2]);
+            D3DSURFACE_DESC desc{};HRESULT descStatus=D3DERR_INVALIDCALL;
+            if(texture&&texture->GetType()==D3DRTYPE_TEXTURE)descStatus=static_cast<IDirect3DTexture9*>(texture)->GetLevelDesc(0,&desc);
+            else if(texture&&texture->GetType()==D3DRTYPE_CUBETEXTURE)descStatus=static_cast<IDirect3DCubeTexture9*>(texture)->GetLevelDesc(0,&desc);
+            const bool nativeDxt=SUCCEEDED(descStatus)&&desc.Format>=D3DFMT_DXT1&&desc.Format<=D3DFMT_DXT5;
+            if(view.texture||nativeDxt){
+                static std::atomic<uint32_t> setTextureLogCount{0};
+                uint32_t n=setTextureLogCount.fetch_add(1,std::memory_order_relaxed);
+                if(n<384)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+                    "D3D9 SetTexture stage=%u object=%08x type=%u fallback=%u originalFormat=%08x nativeFormat=%08x size=%ux%u levels=%u validMips=%u descStatus=%08x",
+                    args[1],args[2],texture?unsigned(texture->GetType()):0u,view.texture?1u:0u,
+                    view.texture?view.texture->format:(nativeDxt?unsigned(desc.Format):0u),
+                    SUCCEEDED(descStatus)?unsigned(desc.Format):0u,
+                    SUCCEEDED(descStatus)?desc.Width:0u,SUCCEEDED(descStatus)?desc.Height:0u,
+                    texture?texture->GetLevelCount():0u,view.texture?view.texture->validCount():0u,uint32_t(descStatus));
+            }
+            return device->SetTexture(args[1],texture);}
         case 67:*argumentCount=4;return device->SetTextureStageState(args[1],static_cast<D3DTEXTURESTAGESTATETYPE>(args[2]),args[3]);
         case 69:*argumentCount=4;return device->SetSamplerState(args[1],static_cast<D3DSAMPLERSTATETYPE>(args[2]),args[3]);
-        case 81:*argumentCount=4;return device->DrawPrimitive(static_cast<D3DPRIMITIVETYPE>(args[1]),args[2],args[3]);
-        case 82:*argumentCount=7;return device->DrawIndexedPrimitive(static_cast<D3DPRIMITIVETYPE>(args[1]),int32_t(args[2]),args[3],args[4],args[5],args[6]);
+        case 81:{*argumentCount=4;
+            static std::atomic<uint32_t> dxtDrawLogCount{0};
+            bool hasDxt=false;char bindings[640]{};size_t used=0;
+            for(DWORD stage=0;stage<16;++stage){IDirect3DBaseTexture9* bound=nullptr;
+                if(FAILED(device->GetTexture(stage,&bound))||!bound)continue;
+                D3DSURFACE_DESC d{};HRESULT ds=D3DERR_INVALIDCALL;
+                if(bound->GetType()==D3DRTYPE_TEXTURE)ds=static_cast<IDirect3DTexture9*>(bound)->GetLevelDesc(0,&d);
+                else if(bound->GetType()==D3DRTYPE_CUBETEXTURE)ds=static_cast<IDirect3DCubeTexture9*>(bound)->GetLevelDesc(0,&d);
+                if(SUCCEEDED(ds)&&d.Format>=D3DFMT_DXT1&&d.Format<=D3DFMT_DXT5){hasDxt=true;DWORD minF=0,magF=0,mipF=0;
+                    device->GetSamplerState(stage,D3DSAMP_MINFILTER,&minF);device->GetSamplerState(stage,D3DSAMP_MAGFILTER,&magF);device->GetSamplerState(stage,D3DSAMP_MIPFILTER,&mipF);
+                    int n=snprintf(bindings+used,sizeof(bindings)-used,"%s%u:%08x:%ux%u:m%u/%u/%u",used?",":"",stage,unsigned(d.Format),d.Width,d.Height,minF,magF,mipF);
+                    if(n>0)used=std::min(sizeof(bindings)-1,used+size_t(n));}
+                bound->Release();}
+            HRESULT drawStatus=device->DrawPrimitive(static_cast<D3DPRIMITIVETYPE>(args[1]),args[2],args[3]);
+            if(hasDxt){uint32_t n=dxtDrawLogCount.fetch_add(1,std::memory_order_relaxed);if(n<256)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 DrawPrimitive dxtDraw=%u primitive=%u start=%u count=%u bindings=[%s] status=%08x",n,args[1],args[2],args[3],bindings,uint32_t(drawStatus));}
+            return drawStatus;}
+        case 82:{*argumentCount=7;
+            static std::atomic<uint32_t> dxtIndexedDrawLogCount{0};
+            bool hasDxt=false;char bindings[640]{};size_t used=0;
+            for(DWORD stage=0;stage<16;++stage){IDirect3DBaseTexture9* bound=nullptr;
+                if(FAILED(device->GetTexture(stage,&bound))||!bound)continue;
+                D3DSURFACE_DESC d{};HRESULT ds=D3DERR_INVALIDCALL;
+                if(bound->GetType()==D3DRTYPE_TEXTURE)ds=static_cast<IDirect3DTexture9*>(bound)->GetLevelDesc(0,&d);
+                else if(bound->GetType()==D3DRTYPE_CUBETEXTURE)ds=static_cast<IDirect3DCubeTexture9*>(bound)->GetLevelDesc(0,&d);
+                if(SUCCEEDED(ds)&&d.Format>=D3DFMT_DXT1&&d.Format<=D3DFMT_DXT5){hasDxt=true;DWORD minF=0,magF=0,mipF=0;
+                    device->GetSamplerState(stage,D3DSAMP_MINFILTER,&minF);device->GetSamplerState(stage,D3DSAMP_MAGFILTER,&magF);device->GetSamplerState(stage,D3DSAMP_MIPFILTER,&mipF);
+                    int n=snprintf(bindings+used,sizeof(bindings)-used,"%s%u:%08x:%ux%u:m%u/%u/%u",used?",":"",stage,unsigned(d.Format),d.Width,d.Height,minF,magF,mipF);
+                    if(n>0)used=std::min(sizeof(bindings)-1,used+size_t(n));}
+                bound->Release();}
+            HRESULT drawStatus=device->DrawIndexedPrimitive(static_cast<D3DPRIMITIVETYPE>(args[1]),int32_t(args[2]),args[3],args[4],args[5],args[6]);
+            if(hasDxt){uint32_t n=dxtIndexedDrawLogCount.fetch_add(1,std::memory_order_relaxed);if(n<256)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 DrawIndexedPrimitive dxtDraw=%u primitive=%u base=%d min=%u vertices=%u start=%u primitives=%u bindings=[%s] status=%08x",n,args[1],int32_t(args[2]),args[3],args[4],args[5],args[6],bindings,uint32_t(drawStatus));}
+            return drawStatus;}
         case 87:*argumentCount=2;return device->SetVertexDeclaration(nativeObject<IDirect3DVertexDeclaration9>(args[1]));
         case 92:*argumentCount=2;return device->SetVertexShader(nativeObject<IDirect3DVertexShader9>(args[1]));
         case 94:*argumentCount=4;return device->SetVertexShaderConstantF(args[1],static_cast<const float*>(pointer(args[2])),args[3]);

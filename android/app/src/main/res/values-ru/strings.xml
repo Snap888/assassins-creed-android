@@ -82,7 +82,7 @@
     <string name="overlay_analog">Стики и камера</string>
     <string name="hud_settings">Информация HUD</string>
     <string name="hud_fps">FPS</string>
-    <string name="hud_driver">Vulkan-драйвер</string>
+    <string name="hud_driver">Версия драйвера</string>
     <string name="hud_renderer">Рендерер</string>
     <string name="hud_gpu_temp">Температура GPU</string>
     <string name="hud_cpu_temp">Температура CPU</string>
@@ -91,7 +91,7 @@
     <string name="hud_gpu_load">Загрузка GPU</string>
     <string name="hud_battery_level">Заряд батареи</string>
     <string name="hud_fps_value">FPS: %1$.1f</string>
-    <string name="hud_driver_value">Драйвер: %1$s</string>
+    <string name="hud_driver_value">Версия драйвера: %1$s</string>
     <string name="hud_renderer_value">Рендерер: DXVK / Vulkan</string>
     <string name="hud_temp_value">Темп. %1$s: %2$s</string>
     <string name="hud_load_value">Загрузка %1$s: %2$s</string>
@@ -103,6 +103,10 @@
     <string name="analog_camera_sensitivity">Чувствительность камеры</string>
     <string name="analog_camera_deadzone">Мёртвая зона камеры (%)</string>
     <string name="hud_battery_load">Ток / нагрузка батареи</string>
+    <string name="hud_gpu_time">Время GPU</string>
+    <string name="hud_gpu_time_value">Время GPU: %1$s</string>
+    <string name="hud_ram">Загрузка RAM</string>
+    <string name="hud_ram_value">RAM: %1$s</string>
     <string name="hud_current_value">Ток батареи: %1$s</string>
     <string name="analog_movement_mode">Режим движения</string>
     <string name="analog_camera_mode">Режим обзора камеры</string>

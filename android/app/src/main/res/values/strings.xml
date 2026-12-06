@@ -82,7 +82,7 @@
     <string name="overlay_analog">Sticks and camera</string>
     <string name="hud_settings">HUD information</string>
     <string name="hud_fps">FPS</string>
-    <string name="hud_driver">Vulkan driver</string>
+    <string name="hud_driver">Driver version</string>
     <string name="hud_renderer">Renderer</string>
     <string name="hud_gpu_temp">GPU temperature</string>
     <string name="hud_cpu_temp">CPU temperature</string>
@@ -91,7 +91,7 @@
     <string name="hud_gpu_load">GPU load</string>
     <string name="hud_battery_level">Battery level</string>
     <string name="hud_fps_value">FPS: %1$.1f</string>
-    <string name="hud_driver_value">Driver: %1$s</string>
+    <string name="hud_driver_value">Driver version: %1$s</string>
     <string name="hud_renderer_value">Renderer: DXVK / Vulkan</string>
     <string name="hud_temp_value">%1$s temp: %2$s</string>
     <string name="hud_load_value">%1$s load: %2$s</string>
@@ -103,6 +103,10 @@
     <string name="analog_camera_sensitivity">Camera sensitivity</string>
     <string name="analog_camera_deadzone">Camera dead zone (%)</string>
     <string name="hud_battery_load">Battery current / load</string>
+    <string name="hud_gpu_time">GPU time</string>
+    <string name="hud_gpu_time_value">GPU time: %1$s</string>
+    <string name="hud_ram">RAM usage</string>
+    <string name="hud_ram_value">RAM: %1$s</string>
     <string name="hud_current_value">Battery current: %1$s</string>
     <string name="analog_movement_mode">Movement input mode</string>
     <string name="analog_camera_mode">Camera input mode</string>

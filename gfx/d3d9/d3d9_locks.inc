@@ -1,4 +1,4 @@
-struct ResourceLock {void* native;uint32_t guest,size,pitch,rowBytes,rows,flags;CompressedView compressed{};RECT rectangle{};uint32_t nativePitch{};uint32_t slicePitch{},depth{1};bool buffer{false},shadow{false};uint32_t bufferOffset{0};};
+struct ResourceLock {void* native;uint32_t guest,size,pitch,rowBytes,rows,flags;CompressedView compressed{};RECT rectangle{};uint32_t nativePitch{};uint32_t slicePitch{},depth{1};bool buffer{false},shadow{false};uint32_t bufferOffset{0};uint32_t format{0};};
 std::map<uint64_t,ResourceLock> resourceLocks;
 uint64_t lockKey(uint32_t object,uint32_t subresource){return (uint64_t(object)<<32)|subresource;}
 uint32_t rowBytes(D3DFORMAT format,uint32_t width){
@@ -48,7 +48,9 @@ HRESULT lockPixels(uint32_t address,uint32_t subresource,const D3DSURFACE_DESC& 
     uint64_t size=uint64_t(native.Pitch)*rows;if(size>0x7fffffff)throw std::runtime_error("D3D9 lock allocation too large");
     uint32_t temporary=allocateGuest(size);
     if(!(flags&D3DLOCK_DISCARD))for(uint32_t row=0;row<rows;++row)std::memcpy(static_cast<uint8_t*>(pointer(temporary))+row*native.Pitch,static_cast<const uint8_t*>(native.pBits)+row*native.Pitch,bytes);
-    resourceLocks.emplace(lockKey(address,subresource),ResourceLock{native.pBits,temporary,static_cast<uint32_t>(size),static_cast<uint32_t>(native.Pitch),bytes,rows,flags});
+    ResourceLock nativeLock{native.pBits,temporary,static_cast<uint32_t>(size),static_cast<uint32_t>(native.Pitch),bytes,rows,flags};
+    nativeLock.format=desc.Format;
+    resourceLocks.emplace(lockKey(address,subresource),nativeLock);
     write(output,native.Pitch);write(output+4,temporary);return D3D_OK;
 }
 uint64_t lockClock(){return uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());}
@@ -86,16 +88,192 @@ void copyLockBack(uint32_t address,uint32_t subresource){
     uint64_t t0=data.buffer?lockClock():0;
     if(data.buffer&&!(data.flags&D3DLOCK_READONLY))lockStats.bytesOut+=data.size;if(!(data.flags&D3DLOCK_READONLY))for(uint32_t slice=0;slice<data.depth;++slice)for(uint32_t row=0;row<data.rows;++row)
         if(!data.compressed.texture)std::memcpy(static_cast<uint8_t*>(data.native)+slice*data.slicePitch+row*data.pitch,static_cast<const uint8_t*>(pointer(data.guest))+slice*data.slicePitch+row*data.pitch,data.rowBytes);
+    if(blockCompressed(static_cast<D3DFORMAT>(data.format))&&!(data.flags&D3DLOCK_READONLY)){
+        static std::atomic<uint32_t> nativeDxtUnlockLogCount{0};
+        uint32_t n=nativeDxtUnlockLogCount.fetch_add(1,std::memory_order_relaxed);
+        if(n<192){const auto* first=static_cast<const uint8_t*>(data.native);
+            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+                "D3D9 DXT UnlockWrite object=%08x format=%08x pitch=%u rowBytes=%u blockRows=%u flags=%08x firstBlock=%02x%02x%02x%02x%02x%02x%02x%02x",
+                address,data.format,data.pitch,data.rowBytes,data.rows,data.flags,
+                first?first[0]:0,first?first[1]:0,first?first[2]:0,first?first[3]:0,
+                first?first[4]:0,first?first[5]:0,first?first[6]:0,first?first[7]:0);
+        }
+    }
     if(data.compressed.texture&&!(data.flags&D3DLOCK_READONLY)){
         auto& texture=*data.compressed.texture;auto& raw=texture.bytes(data.compressed.face,data.compressed.level);
         uint32_t offset=(data.rectangle.top/4)*data.pitch+(data.rectangle.left/4)*texture.blockBytes();
         for(uint32_t row=0;row<data.rows;++row)std::memcpy(raw.data()+offset+row*data.pitch,static_cast<const uint8_t*>(pointer(data.guest))+row*data.pitch,data.rowBytes);
         uint32_t width=texture.mipWidth(data.compressed.level),height=texture.mipHeight(data.compressed.level);
+        if(data.rectangle.left==0&&data.rectangle.top==0&&
+           data.rectangle.right==static_cast<LONG>(width)&&data.rectangle.bottom==static_cast<LONG>(height))
+            texture.markValid(data.compressed.face,data.compressed.level);
         auto pixels=decodeDXT(texture.mode(),width,height,raw.data(),raw.size());
+        static std::atomic<uint32_t> dxtDecodeLogCount{0};
+        uint32_t decodeLog=dxtDecodeLogCount.fetch_add(1,std::memory_order_relaxed);
+        if(decodeLog<96)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+            "D3D9 DXT Decode format=%08x mode=%u face=%u mip=%u size=%ux%u rect=%ld,%ld-%ld,%ld nativePitch=%u bytes=%zu",
+            texture.format,texture.mode(),data.compressed.face,data.compressed.level,width,height,
+            long(data.rectangle.left),long(data.rectangle.top),long(data.rectangle.right),long(data.rectangle.bottom),
+            data.nativePitch,raw.size());
         for(int32_t row=0;row<data.rectangle.bottom-data.rectangle.top;++row)
             std::memcpy(static_cast<uint8_t*>(data.native)+row*data.nativePitch,pixels.data()+((size_t(data.rectangle.top)+row)*width+data.rectangle.left)*4,(data.rectangle.right-data.rectangle.left)*4);
+        if(decodeLog<96)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+            "D3D9 DXT Upload complete format=%08x mip=%u firstRGBA=%u,%u,%u,%u",
+            texture.format,data.compressed.level,unsigned(pixels[0]),unsigned(pixels[1]),unsigned(pixels[2]),unsigned(pixels[3]));
     }
     if(data.buffer)lockStats.ns+=lockClock()-t0;
+}
+
+
+/* DXT UpdateTexture handles mixed native-BC and CPU-fallback resources.
+ * Never LockRect the DEFAULT-pool destination: D3D9 normally forbids that.
+ * Decode/copy into a SYSTEMMEM staging texture, then let DXVK's UpdateTexture
+ * perform the actual Vulkan upload to the destination. */
+HRESULT copyCpuDxtTexture(IDirect3DDevice9* device,IDirect3DBaseTexture9* source,
+                          IDirect3DBaseTexture9* destination,const CompressedView& srcView,
+                          const CompressedView& dstView){
+    if(!srcView.texture&&!dstView.texture)return D3DERR_INVALIDCALL;
+    if(source->GetType()!=destination->GetType())return D3DERR_INVALIDCALL;
+    const auto type=source->GetType();
+    if(type!=D3DRTYPE_TEXTURE&&type!=D3DRTYPE_CUBETEXTURE)return D3DERR_INVALIDCALL;
+    const uint32_t faces=type==D3DRTYPE_CUBETEXTURE?6u:1u;
+    const uint32_t levels=source->GetLevelCount();
+    if(!levels||levels!=destination->GetLevelCount())return D3DERR_INVALIDCALL;
+    const uint32_t originalFormat=srcView.texture?srcView.texture->format:dstView.texture->format;
+    if(srcView.texture&&dstView.texture&&srcView.texture->format!=dstView.texture->format)
+        return D3DERR_INVALIDCALL;
+    const uint32_t mode=srcView.texture?srcView.texture->mode():dstView.texture->mode();
+    const uint32_t blockBytes=mode==1?8u:16u;
+    IDirect3DSurface9 *srcBase=nullptr,*dstBase=nullptr;
+    HRESULT status;
+    if(type==D3DRTYPE_TEXTURE){
+        status=static_cast<IDirect3DTexture9*>(source)->GetSurfaceLevel(0,&srcBase);
+        if(SUCCEEDED(status))status=static_cast<IDirect3DTexture9*>(destination)->GetSurfaceLevel(0,&dstBase);
+    }else{
+        status=static_cast<IDirect3DCubeTexture9*>(source)->GetCubeMapSurface(D3DCUBEMAP_FACE_POSITIVE_X,0,&srcBase);
+        if(SUCCEEDED(status))status=static_cast<IDirect3DCubeTexture9*>(destination)->GetCubeMapSurface(D3DCUBEMAP_FACE_POSITIVE_X,0,&dstBase);
+    }
+    if(FAILED(status)||!srcBase||!dstBase){
+        if(srcBase)srcBase->Release();if(dstBase)dstBase->Release();
+        return FAILED(status)?status:D3DERR_INVALIDCALL;
+    }
+    D3DSURFACE_DESC srcBaseDesc{},dstBaseDesc{};
+    status=srcBase->GetDesc(&srcBaseDesc);
+    if(SUCCEEDED(status))status=dstBase->GetDesc(&dstBaseDesc);
+    srcBase->Release();dstBase->Release();
+    if(FAILED(status)||srcBaseDesc.Width!=dstBaseDesc.Width||srcBaseDesc.Height!=dstBaseDesc.Height)
+        return FAILED(status)?status:D3DERR_INVALIDCALL;
+    const D3DFORMAT stagingFormat=dstView.texture?D3DFMT_A8B8G8R8:static_cast<D3DFORMAT>(originalFormat);
+    IDirect3DBaseTexture9* staging=nullptr;
+    if(type==D3DRTYPE_TEXTURE){
+        IDirect3DTexture9* texture=nullptr;
+        status=device->CreateTexture(srcBaseDesc.Width,srcBaseDesc.Height,levels,0,stagingFormat,
+                                     D3DPOOL_SYSTEMMEM,&texture,nullptr);
+        staging=texture;
+    }else{
+        IDirect3DCubeTexture9* texture=nullptr;
+        status=device->CreateCubeTexture(srcBaseDesc.Width,levels,0,stagingFormat,
+                                         D3DPOOL_SYSTEMMEM,&texture,nullptr);
+        staging=texture;
+    }
+    if(FAILED(status)||!staging){if(staging)staging->Release();return FAILED(status)?status:D3DERR_INVALIDCALL;}
+    for(uint32_t face=0;face<faces&&SUCCEEDED(status);++face)for(uint32_t level=0;level<levels&&SUCCEEDED(status);++level){
+        IDirect3DSurface9 *srcSurface=nullptr,*stageSurface=nullptr;
+        if(type==D3DRTYPE_TEXTURE){
+            status=static_cast<IDirect3DTexture9*>(source)->GetSurfaceLevel(level,&srcSurface);
+            if(SUCCEEDED(status))status=static_cast<IDirect3DTexture9*>(staging)->GetSurfaceLevel(level,&stageSurface);
+        }else{
+            status=static_cast<IDirect3DCubeTexture9*>(source)->GetCubeMapSurface(static_cast<D3DCUBEMAP_FACES>(face),level,&srcSurface);
+            if(SUCCEEDED(status))status=static_cast<IDirect3DCubeTexture9*>(staging)->GetCubeMapSurface(static_cast<D3DCUBEMAP_FACES>(face),level,&stageSurface);
+        }
+        if(FAILED(status)||!srcSurface||!stageSurface){
+            if(srcSurface)srcSurface->Release();if(stageSurface)stageSurface->Release();
+            if(SUCCEEDED(status))status=D3DERR_INVALIDCALL;
+            break;
+        }
+        D3DSURFACE_DESC srcDesc{},stageDesc{};
+        status=srcSurface->GetDesc(&srcDesc);
+        if(SUCCEEDED(status))status=stageSurface->GetDesc(&stageDesc);
+        if(FAILED(status)||srcDesc.Width!=stageDesc.Width||srcDesc.Height!=stageDesc.Height){
+            srcSurface->Release();stageSurface->Release();
+            if(SUCCEEDED(status))status=D3DERR_INVALIDCALL;
+            break;
+        }
+        const uint32_t width=srcDesc.Width,height=srcDesc.Height;
+        const uint32_t blocksWide=(width+3)/4,blocksHigh=(height+3)/4,rowBytes=blocksWide*blockBytes;
+        std::vector<uint8_t> raw(size_t(rowBytes)*blocksHigh),rgba;
+        bool sourceRgba=false;
+        if(srcView.texture&&srcView.texture->isValid(face,level)){
+            if(srcView.texture->mipWidth(level)!=width||srcView.texture->mipHeight(level)!=height){
+                srcSurface->Release();stageSurface->Release();status=D3DERR_INVALIDCALL;break;
+            }
+            const auto& shadow=srcView.texture->bytes(face,level);
+            if(shadow.size()<raw.size()){
+                srcSurface->Release();stageSurface->Release();status=D3DERR_INVALIDCALL;break;
+            }
+            std::memcpy(raw.data(),shadow.data(),raw.size());
+        }else if(srcView.texture){
+            // UpdateSurface/ColorFill/StretchRect can modify the decoded RGBA backing
+            // without producing DXT blocks. Never treat the zero/stale shadow as source.
+            if(!dstView.texture||srcDesc.Format!=D3DFMT_A8B8G8R8){
+                srcSurface->Release();stageSurface->Release();status=D3DERR_INVALIDCALL;break;
+            }
+            D3DLOCKED_RECT srcLock{};
+            status=srcSurface->LockRect(&srcLock,nullptr,D3DLOCK_READONLY);
+            if(FAILED(status)){srcSurface->Release();stageSurface->Release();break;}
+            if(srcLock.Pitch<static_cast<INT>(width*4)){
+                srcSurface->UnlockRect();srcSurface->Release();stageSurface->Release();status=D3DERR_INVALIDCALL;break;
+            }
+            rgba.resize(size_t(width)*height*4);
+            for(uint32_t y=0;y<height;++y)
+                std::memcpy(rgba.data()+size_t(y)*width*4,static_cast<const uint8_t*>(srcLock.pBits)+size_t(y)*srcLock.Pitch,size_t(width)*4);
+            status=srcSurface->UnlockRect();
+            if(FAILED(status)){srcSurface->Release();stageSurface->Release();break;}
+            sourceRgba=true;
+        }else{
+            if(srcDesc.Format!=originalFormat){
+                srcSurface->Release();stageSurface->Release();status=D3DERR_INVALIDCALL;break;
+            }
+            D3DLOCKED_RECT srcLock{};
+            status=srcSurface->LockRect(&srcLock,nullptr,D3DLOCK_READONLY);
+            if(FAILED(status)){srcSurface->Release();stageSurface->Release();break;}
+            if(srcLock.Pitch<static_cast<INT>(rowBytes)){
+                srcSurface->UnlockRect();srcSurface->Release();stageSurface->Release();status=D3DERR_INVALIDCALL;break;
+            }
+            for(uint32_t y=0;y<blocksHigh;++y)
+                std::memcpy(raw.data()+size_t(y)*rowBytes,static_cast<const uint8_t*>(srcLock.pBits)+size_t(y)*srcLock.Pitch,rowBytes);
+            status=srcSurface->UnlockRect();
+            if(FAILED(status)){srcSurface->Release();stageSurface->Release();break;}
+        }
+        D3DLOCKED_RECT stageLock{};
+        status=stageSurface->LockRect(&stageLock,nullptr,0);
+        if(SUCCEEDED(status)){
+            if(dstView.texture){
+                if(stageDesc.Format!=D3DFMT_A8B8G8R8||stageLock.Pitch<static_cast<INT>(width*4)){
+                    status=D3DERR_INVALIDCALL;
+                }else{
+                    auto decoded=sourceRgba?std::move(rgba):decodeDXT(mode,width,height,raw.data(),raw.size());
+                    for(uint32_t y=0;y<height;++y)
+                        std::memcpy(static_cast<uint8_t*>(stageLock.pBits)+size_t(y)*stageLock.Pitch,
+                                    decoded.data()+size_t(y)*width*4,size_t(width)*4);
+                    if(sourceRgba)dstView.texture->invalidate(face,level);
+                    else {dstView.texture->bytes(face,level)=raw;dstView.texture->markValid(face,level);}
+                }
+            }else{
+                if(stageDesc.Format!=originalFormat||stageLock.Pitch<static_cast<INT>(rowBytes)){
+                    status=D3DERR_INVALIDCALL;
+                }else for(uint32_t y=0;y<blocksHigh;++y)
+                    std::memcpy(static_cast<uint8_t*>(stageLock.pBits)+size_t(y)*stageLock.Pitch,
+                                raw.data()+size_t(y)*rowBytes,rowBytes);
+            }
+            HRESULT unlockStatus=stageSurface->UnlockRect();
+            if(SUCCEEDED(status)&&FAILED(unlockStatus))status=unlockStatus;
+        }
+        srcSurface->Release();stageSurface->Release();
+    }
+    if(SUCCEEDED(status))status=device->UpdateTexture(staging,destination);
+    staging->Release();
+    return status;
 }
 
 void releaseLock(uint32_t address,uint32_t subresource){auto lock=resourceLocks.find(lockKey(address,subresource));if(lock!=resourceLocks.end()){if(!lock->second.shadow)freeGuest(lock->second.guest);resourceLocks.erase(lock);}}

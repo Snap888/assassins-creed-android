@@ -21,12 +21,64 @@ case 26:{*argumentCount=7;IDirect3DVertexBuffer9* object5=nullptr;if(args[6])thr
 case 27:{*argumentCount=7;IDirect3DIndexBuffer9* object5=nullptr;if(args[6])throw std::runtime_error("D3D9 shared resource handles pending");HRESULT status=device->CreateIndexBuffer(static_cast<UINT>(args[1]),static_cast<DWORD>(args[2]),static_cast<D3DFORMAT>(args[3]),static_cast<D3DPOOL>(args[4]),args[5]?&object5:nullptr,nullptr);if(args[5])write(args[5],SUCCEEDED(status)?wrap(object5,Kind::IndexBuffer):0);return status;}
 case 28:{*argumentCount=9;IDirect3DSurface9* object7=nullptr;if(args[8])throw std::runtime_error("D3D9 shared resource handles pending");HRESULT status=device->CreateRenderTarget(static_cast<UINT>(args[1]),static_cast<UINT>(args[2]),static_cast<D3DFORMAT>(args[3]),static_cast<D3DMULTISAMPLE_TYPE>(args[4]),static_cast<DWORD>(args[5]),static_cast<WINBOOL>(args[6]),args[7]?&object7:nullptr,nullptr);if(args[7])write(args[7],SUCCEEDED(status)?wrap(object7,Kind::Surface):0);return status;}
 case 29:{*argumentCount=9;IDirect3DSurface9* object7=nullptr;if(args[8])throw std::runtime_error("D3D9 shared resource handles pending");HRESULT status=device->CreateDepthStencilSurface(static_cast<UINT>(args[1]),static_cast<UINT>(args[2]),static_cast<D3DFORMAT>(args[3]),static_cast<D3DMULTISAMPLE_TYPE>(args[4]),static_cast<DWORD>(args[5]),static_cast<WINBOOL>(args[6]),args[7]?&object7:nullptr,nullptr);if(args[7])write(args[7],SUCCEEDED(status)?wrap(object7,Kind::Surface):0);return status;}
-case 30:{*argumentCount=5;return device->UpdateSurface(nativeObject<IDirect3DSurface9>(args[1]),static_cast<const RECT*>(pointer(args[2])),nativeObject<IDirect3DSurface9>(args[3]),static_cast<const POINT*>(pointer(args[4])));}
-case 31:{*argumentCount=3;return device->UpdateTexture(nativeObject<IDirect3DBaseTexture9>(args[1]),nativeObject<IDirect3DBaseTexture9>(args[2]));}
+case 30:{*argumentCount=5;
+    auto source=nativeObject<IDirect3DSurface9>(args[1]);
+    auto destination=nativeObject<IDirect3DSurface9>(args[3]);
+    auto sourceView=compressionView(args[1]),destinationView=compressionView(args[3]);
+    D3DSURFACE_DESC sd{},dd{};HRESULT sdesc=source->GetDesc(&sd),ddesc=destination->GetDesc(&dd);
+    bool sourceDxt=bool(sourceView.texture)||(SUCCEEDED(sdesc)&&sd.Format>=D3DFMT_DXT1&&sd.Format<=D3DFMT_DXT5);
+    bool destinationDxt=bool(destinationView.texture)||(SUCCEEDED(ddesc)&&dd.Format>=D3DFMT_DXT1&&dd.Format<=D3DFMT_DXT5);
+    // Fallback surfaces are physically RGBA8. UpdateSurface must operate on that
+    // decoded backing; invalidate the compressed mirror afterwards so a later
+    // UpdateTexture cannot copy stale/zero DXT blocks over the updated pixels.
+    HRESULT status=device->UpdateSurface(source,static_cast<const RECT*>(pointer(args[2])),
+                                         destination,static_cast<const POINT*>(pointer(args[4])));
+    if(SUCCEEDED(status)&&destinationView.texture)
+        destinationView.texture->invalidate(destinationView.face,destinationView.level);
+    if(sourceDxt||destinationDxt)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+        "D3D9 UpdateSurface source=%08x sourceFormat=%08x destination=%08x destinationFormat=%08x status=%08x srcFallback=%u dstFallback=%u",
+        args[1],SUCCEEDED(sdesc)?unsigned(sd.Format):0u,args[3],SUCCEEDED(ddesc)?unsigned(dd.Format):0u,
+        uint32_t(status),sourceView.texture?1u:0u,destinationView.texture?1u:0u);
+    return status;}
+case 31:{*argumentCount=3;
+    auto source=nativeObject<IDirect3DBaseTexture9>(args[1]);
+    auto destination=nativeObject<IDirect3DBaseTexture9>(args[2]);
+    auto sourceView=compressionView(args[1]),destinationView=compressionView(args[2]);
+    auto describe=[](IDirect3DBaseTexture9* texture,D3DSURFACE_DESC* desc)->HRESULT{
+        if(!texture||!desc)return D3DERR_INVALIDCALL;
+        if(texture->GetType()==D3DRTYPE_TEXTURE)return static_cast<IDirect3DTexture9*>(texture)->GetLevelDesc(0,desc);
+        if(texture->GetType()==D3DRTYPE_CUBETEXTURE)return static_cast<IDirect3DCubeTexture9*>(texture)->GetLevelDesc(0,desc);
+        return D3DERR_INVALIDCALL;};
+    D3DSURFACE_DESC sd{},dd{};HRESULT sdesc=describe(source,&sd),ddesc=describe(destination,&dd);
+    bool sourceDxt=bool(sourceView.texture)||(SUCCEEDED(sdesc)&&sd.Format>=D3DFMT_DXT1&&sd.Format<=D3DFMT_DXT5);
+    bool destinationDxt=bool(destinationView.texture)||(SUCCEEDED(ddesc)&&dd.Format>=D3DFMT_DXT1&&dd.Format<=D3DFMT_DXT5);
+    HRESULT status=(sourceView.texture||destinationView.texture)?
+        copyCpuDxtTexture(device,source,destination,sourceView,destinationView):device->UpdateTexture(source,destination);
+    if(sourceDxt||destinationDxt)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+        "D3D9 UpdateTexture source=%08x srcFormat=%08x srcLevels=%u srcPool=%u destination=%08x dstFormat=%08x dstLevels=%u dstPool=%u status=%08x path=%s",
+        args[1],SUCCEEDED(sdesc)?unsigned(sd.Format):0u,source->GetLevelCount(),SUCCEEDED(sdesc)?unsigned(sd.Pool):0u,
+        args[2],SUCCEEDED(ddesc)?unsigned(dd.Format):0u,destination->GetLevelCount(),SUCCEEDED(ddesc)?unsigned(dd.Pool):0u,
+        uint32_t(status),(sourceView.texture||destinationView.texture)?"dxt-conversion":"native-BC");
+    return status;}
 case 32:{*argumentCount=3;return device->GetRenderTargetData(nativeObject<IDirect3DSurface9>(args[1]),nativeObject<IDirect3DSurface9>(args[2]));}
 case 33:{*argumentCount=3;return device->GetFrontBufferData(static_cast<UINT>(args[1]),nativeObject<IDirect3DSurface9>(args[2]));}
-case 34:{*argumentCount=6;return device->StretchRect(nativeObject<IDirect3DSurface9>(args[1]),static_cast<const RECT*>(pointer(args[2])),nativeObject<IDirect3DSurface9>(args[3]),static_cast<const RECT*>(pointer(args[4])),static_cast<D3DTEXTUREFILTERTYPE>(args[5]));}
-case 35:{*argumentCount=4;return device->ColorFill(nativeObject<IDirect3DSurface9>(args[1]),static_cast<const RECT*>(pointer(args[2])),static_cast<D3DCOLOR>(args[3]));}
+case 34:{*argumentCount=6;
+    auto source=nativeObject<IDirect3DSurface9>(args[1]),destination=nativeObject<IDirect3DSurface9>(args[3]);
+    auto destinationView=compressionView(args[3]);
+    HRESULT status=device->StretchRect(source,static_cast<const RECT*>(pointer(args[2])),destination,
+                                       static_cast<const RECT*>(pointer(args[4])),static_cast<D3DTEXTUREFILTERTYPE>(args[5]));
+    if(SUCCEEDED(status)&&destinationView.texture)destinationView.texture->invalidate(destinationView.face,destinationView.level);
+    if(destinationView.texture)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+        "D3D9 StretchRect source=%08x destination=%08x fallback=1 status=%08x shadow=invalidated",
+        args[1],args[3],uint32_t(status));
+    return status;}
+case 35:{*argumentCount=4;
+    auto destination=nativeObject<IDirect3DSurface9>(args[1]);auto destinationView=compressionView(args[1]);
+    HRESULT status=device->ColorFill(destination,static_cast<const RECT*>(pointer(args[2])),static_cast<D3DCOLOR>(args[3]));
+    if(SUCCEEDED(status)&&destinationView.texture)destinationView.texture->invalidate(destinationView.face,destinationView.level);
+    if(destinationView.texture)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+        "D3D9 ColorFill destination=%08x fallback=1 status=%08x shadow=invalidated",args[1],uint32_t(status));
+    return status;}
 case 36:{*argumentCount=7;IDirect3DSurface9* object5=nullptr;if(args[6])throw std::runtime_error("D3D9 shared resource handles pending");HRESULT status=device->CreateOffscreenPlainSurface(static_cast<UINT>(args[1]),static_cast<UINT>(args[2]),static_cast<D3DFORMAT>(args[3]),static_cast<D3DPOOL>(args[4]),args[5]?&object5:nullptr,nullptr);if(args[5])write(args[5],SUCCEEDED(status)?wrap(object5,Kind::Surface):0);return status;}
 case 37:{*argumentCount=3;return device->SetRenderTarget(static_cast<DWORD>(args[1]),nativeObject<IDirect3DSurface9>(args[2]));}
 case 38:{*argumentCount=3;IDirect3DSurface9* object2=nullptr;HRESULT status=device->GetRenderTarget(static_cast<DWORD>(args[1]),args[2]?&object2:nullptr);if(args[2])write(args[2],SUCCEEDED(status)?wrap(object2,Kind::Surface):0);return status;}
@@ -56,7 +108,25 @@ case 61:{*argumentCount=2;IDirect3DStateBlock9* object1=nullptr;HRESULT status=d
 case 62:{*argumentCount=2;return device->SetClipStatus(static_cast<const D3DCLIPSTATUS9*>(pointer(args[1])));}
 case 63:{*argumentCount=2;return device->GetClipStatus(static_cast<D3DCLIPSTATUS9*>(pointer(args[1])));}
 case 64:{*argumentCount=3;IDirect3DBaseTexture9* object2=nullptr;HRESULT status=device->GetTexture(static_cast<DWORD>(args[1]),args[2]?&object2:nullptr);if(args[2])write(args[2],SUCCEEDED(status)?wrapTexture(object2):0);return status;}
-case 65:{*argumentCount=3;return device->SetTexture(static_cast<DWORD>(args[1]),nativeObject<IDirect3DBaseTexture9>(args[2]));}
+case 65:{*argumentCount=3;
+    auto texture=nativeObject<IDirect3DBaseTexture9>(args[2]);
+    auto view=compressionView(args[2]);
+    HRESULT status=device->SetTexture(static_cast<DWORD>(args[1]),texture);
+    if(view.texture){
+        static std::atomic<uint32_t> dxtBindLogCount{0};
+        uint32_t n=dxtBindLogCount.fetch_add(1,std::memory_order_relaxed);
+        if(n<160){
+            D3DSURFACE_DESC desc{};HRESULT descStatus=D3DERR_INVALIDCALL;
+            if(texture->GetType()==D3DRTYPE_TEXTURE)descStatus=static_cast<IDirect3DTexture9*>(texture)->GetLevelDesc(0,&desc);
+            else if(texture->GetType()==D3DRTYPE_CUBETEXTURE)descStatus=static_cast<IDirect3DCubeTexture9*>(texture)->GetLevelDesc(0,&desc);
+            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+                "D3D9 SetTexture stage=%u object=%08x type=%u originalFormat=%08x nativeFormat=%08x levels=%u validMips=%u descStatus=%08x bindStatus=%08x",
+                args[1],args[2],unsigned(texture->GetType()),view.texture->format,
+                SUCCEEDED(descStatus)?unsigned(desc.Format):0u,texture->GetLevelCount(),
+                view.texture->validCount(),uint32_t(descStatus),uint32_t(status));
+        }
+    }
+    return status;}
 case 66:{*argumentCount=4;return device->GetTextureStageState(static_cast<DWORD>(args[1]),static_cast<D3DTEXTURESTAGESTATETYPE>(args[2]),static_cast<DWORD*>(pointer(args[3])));}
 case 67:{*argumentCount=4;return device->SetTextureStageState(static_cast<DWORD>(args[1]),static_cast<D3DTEXTURESTAGESTATETYPE>(args[2]),static_cast<DWORD>(args[3]));}
 case 68:{*argumentCount=4;return device->GetSamplerState(static_cast<DWORD>(args[1]),static_cast<D3DSAMPLERSTATETYPE>(args[2]),static_cast<DWORD*>(pointer(args[3])));}

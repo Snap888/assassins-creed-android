@@ -249,4 +249,23 @@ replace("src/d3d9/d3d9_device.cpp", '''        m_activeHazardsDS |= 1 << sampler
           Logger::warn(str::format("D3D9: depth buffer sampled by s", samplerIdx, " (", d->Width, "x", d->Height, " fmt ", uint32_t(d->Format), ")"));
         }''')
 replace("src/d3d9/d3d9_device.cpp", '#include "d3d9_device.h"\n', '#include "d3d9_device.h"\n#include <unordered_set>\n')
+
+# Expose the DXVK submission queue's own idle counter to the Android HUD.
+# GPU busy time is derived from DXVK's cumulative idle ticks; this avoids
+# reading Qualcomm KGSL sysfs from the Java UI.
+replace("src/dxvk/dxvk_device.cpp", '#include "dxvk_instance.h"\n',
+        '#include "dxvk_instance.h"\n#include <mutex>\n')
+replace("src/dxvk/dxvk_device.cpp", 'namespace dxvk {\n',
+        'namespace dxvk {\n  static std::mutex s_acTelemetryMutex;\n  static DxvkDevice* s_acTelemetryDevice = nullptr;\n')
+replace("src/dxvk/dxvk_device.cpp", '    m_queues.transfer = getQueue(queueFamilies.transfer, 0);\n',
+        '    m_queues.transfer = getQueue(queueFamilies.transfer, 0);\n    { std::lock_guard<std::mutex> lock(s_acTelemetryMutex); s_acTelemetryDevice = this; }\n')
+replace("src/dxvk/dxvk_device.cpp", '  DxvkDevice::~DxvkDevice() {\n',
+        '  DxvkDevice::~DxvkDevice() {\n    { std::lock_guard<std::mutex> lock(s_acTelemetryMutex); if (s_acTelemetryDevice == this) s_acTelemetryDevice = nullptr; }\n')
+with (args.output / "src/dxvk/dxvk_device.cpp").open("a", encoding="utf-8") as telemetry:
+    telemetry.write('\nextern "C" uint64_t acDxvkGpuIdleTicks(void) {\n'
+                    '  std::lock_guard<std::mutex> lock(dxvk::s_acTelemetryMutex);\n'
+                    '  if (!dxvk::s_acTelemetryDevice) return ~uint64_t(0);\n'
+                    '  return dxvk::s_acTelemetryDevice->getStatCounters().getCtr(dxvk::DxvkStatCounter::GpuIdleTicks);\n'
+                    '}\n')
+
 (args.output / "ANDROID_PREPARE_SHA256").write_text(hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest() + "\n", encoding="ascii")

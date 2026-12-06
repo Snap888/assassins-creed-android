@@ -2,15 +2,18 @@ package ch.plum.acrecomp;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ContentValues;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.provider.OpenableColumns;
+import android.provider.MediaStore;
 import android.view.Gravity;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Environment;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
@@ -30,10 +33,14 @@ import android.widget.TextView;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
+import java.io.OutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Host activity for the statically recompiled AssassinsCreed_Dx9.exe.
@@ -58,6 +65,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     static native void nativeSetSurface(Surface surface);
     static native int nativePresentCount();
     static native String nativeDriverInfo();
+    static native long nativeDxvkGpuIdleTicks();
     static native void nativePad(int index, boolean connected, int buttons, int lt, int rt, int lx, int ly, int rx, int ry);
     static native void nativeKey(int vk, boolean down);
     static native void nativeMouse(float nx, float ny, int buttons, int wheel);
@@ -78,6 +86,18 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private volatile GameImporter importer;
     static final int REQ_TREE = 11, REQ_ZIP = 12, REQ_DRIVER_ZIP = 13;
     private final Handler ui = new Handler(Looper.getMainLooper());
+    // Export live native/DXVK logs to the public Downloads collection (Android 10+ scoped storage).
+    private final Map<String, Uri> diagnosticUris = new HashMap<>();
+    private String diagnosticSession;
+    private static final long DIAGNOSTIC_EXPORT_INTERVAL_MS = 15000L;
+    private static final long DIAGNOSTIC_MAX_FILE_BYTES = 16L * 1024L * 1024L;
+    private final Runnable diagnosticExport = new Runnable() {
+        @Override public void run() {
+            if (!started) return;
+            exportDiagnosticLogs();
+            ui.postDelayed(this, DIAGNOSTIC_EXPORT_INTERVAL_MS);
+        }
+    };
     private static boolean started;      // the game runs once per process, whatever happens to the activity
     private boolean surfaceReady, startPending, overlayPinned, resumed;
 
@@ -103,6 +123,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private boolean editorPadWasVisible;
     private boolean touchOverlayOverride, touchOverlayUserState;
     private int lastPresentCount; private long lastFpsSampleMs; private float measuredFps;
+    private long lastGpuIdleTicks = -1L, lastGpuSampleMs;
+    private int lastGpuPresentCount;
+    private float measuredGpuLoad = -1f, measuredGpuTimeMs = -1f;
     private long lastCpuTotal, lastCpuIdle; private float cpuLoadPercent = -1f;
     private static MainActivity current;
 
@@ -656,8 +679,70 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         // the engine only looks for newly connected XInput pads now and then, so a
         // first button press on a "not yet connected" pad would be missed.
         assignPads();
+        startDiagnosticExport();
         nativeStart(new File(gameDir(), "AssassinsCreed_Dx9.exe").getAbsolutePath(), gameDir().getAbsolutePath(),
                 user.getAbsolutePath(), temp.getAbsolutePath());
+    }
+
+    /**
+     * Creates one public Downloads/AssassinsCreedLogs file per runtime log and refreshes
+     * each snapshot while the game runs. MediaStore works with scoped storage: no broad
+     * storage permission, root, or manual file picker is required.
+     */
+    private void startDiagnosticExport() {
+        diagnosticSession = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US)
+                .format(new java.util.Date());
+        diagnosticUris.clear();
+        exportDiagnosticLogs();
+        ui.removeCallbacks(diagnosticExport);
+        ui.postDelayed(diagnosticExport, DIAGNOSTIC_EXPORT_INTERVAL_MS);
+    }
+
+    private void exportDiagnosticLogs() {
+        File dir = userDir();
+        File[] files = dir.listFiles((d, name) ->
+                name.endsWith(".log") || name.equals("dxvk-ac.conf"));
+        if (files == null) return;
+        for (File source : files) {
+            if (!source.isFile() || source.length() <= 0) continue;
+            try {
+                Uri target = diagnosticUris.get(source.getName());
+                if (target == null) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.MediaColumns.DISPLAY_NAME,
+                            "ACRecomp_" + diagnosticSession + "_" + source.getName());
+                    values.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+                    values.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                            Environment.DIRECTORY_DOWNLOADS + "/AssassinsCreedLogs");
+                    target = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (target == null) continue;
+                    diagnosticUris.put(source.getName(), target);
+                }
+                // DXVK logs can grow during long sessions; retain the newest 16 MiB per file.
+                long length = Math.min(source.length(), DIAGNOSTIC_MAX_FILE_BYTES);
+                long offset = source.length() - length;
+                try (FileInputStream in = new FileInputStream(source);
+                     OutputStream out = getContentResolver().openOutputStream(target, "wt")) {
+                    if (out == null) continue;
+                    long skipped = 0;
+                    while (skipped < offset) {
+                        long n = in.skip(offset - skipped);
+                        if (n <= 0) break;
+                        skipped += n;
+                    }
+                    byte[] buffer = new byte[64 * 1024];
+                    int n;
+                    long remaining = length;
+                    while (remaining > 0 && (n = in.read(buffer, 0, (int)Math.min(buffer.length, remaining))) > 0) {
+                        out.write(buffer, 0, n);
+                        remaining -= n;
+                    }
+                    out.flush();
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Could not export diagnostic log " + source.getName(), e);
+            }
+        }
     }
 
     void poll() {
@@ -683,15 +768,16 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     private static final String[] HUD_KEYS = {
-            "hud_fps", "hud_driver", "hud_renderer", "hud_gpu_temp", "hud_cpu_temp",
-            "hud_battery_temp", "hud_cpu_load", "hud_gpu_load", "hud_battery_level", "hud_battery_load"
+            "hud_driver", "hud_fps", "hud_gpu_load", "hud_gpu_time", "hud_ram"
     };
     private static final int[] HUD_LABELS = {
-            R.string.hud_fps, R.string.hud_driver, R.string.hud_renderer, R.string.hud_gpu_temp,
-            R.string.hud_cpu_temp, R.string.hud_battery_temp, R.string.hud_cpu_load,
-            R.string.hud_gpu_load, R.string.hud_battery_level, R.string.hud_battery_load
+            R.string.hud_driver, R.string.hud_fps, R.string.hud_gpu_load,
+            R.string.hud_gpu_time, R.string.hud_ram
     };
-    private boolean hudEnabled(int i) { return prefs.getBoolean(HUD_KEYS[i], i == 0); }
+    // The compact HUD is limited to the five requested graphics/runtime metrics.
+    private boolean hudEnabled(int i) {
+        return prefs.getBoolean(HUD_KEYS[i], true);
+    }
 
     private void showOverlaySettings() {
         new android.app.AlertDialog.Builder(this).setTitle(S.t(R.string.overlay_settings))
@@ -781,30 +867,49 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
     private void updateHudMetrics() {
         if (hudView == null || !started) return;
-        StringBuilder out = new StringBuilder(); int count = nativePresentCount(); long now = SystemClock.elapsedRealtime();
+        StringBuilder out = new StringBuilder();
+        int count = nativePresentCount();
+        long now = SystemClock.elapsedRealtime();
         if (lastFpsSampleMs == 0) { lastFpsSampleMs = now; lastPresentCount = count; }
         long elapsed = now - lastFpsSampleMs;
         if (elapsed >= 500) {
-            int frames = count - lastPresentCount; measuredFps = frames >= 0 ? frames * 1000f / elapsed : 0f;
+            int frames = count - lastPresentCount;
+            measuredFps = frames >= 0 ? frames * 1000f / elapsed : 0f;
             lastPresentCount = count; lastFpsSampleMs = now;
         }
-        if (hudEnabled(0)) appendHud(out, S.f(R.string.hud_fps_value, measuredFps));
-        if (hudEnabled(1)) appendHud(out, S.f(R.string.hud_driver_value, driverDescription()));
-        if (hudEnabled(2)) appendHud(out, S.t(R.string.hud_renderer_value));
-        if (hudEnabled(3)) appendHud(out, S.f(R.string.hud_temp_value, "GPU", thermalTemp("gpu")));
-        if (hudEnabled(4)) appendHud(out, S.f(R.string.hud_temp_value, "CPU", thermalTemp("cpu")));
-        if (hudEnabled(5)) appendHud(out, S.f(R.string.hud_temp_value, "BAT", batteryTemp()));
-        if (hudEnabled(6)) appendHud(out, S.f(R.string.hud_load_value, "CPU", cpuLoad()));
-        if (hudEnabled(7)) appendHud(out, S.f(R.string.hud_load_value, "GPU", gpuLoad()));
-        if (hudEnabled(8)) appendHud(out, S.f(R.string.hud_battery_value, batteryLevel()));
-        if (hudEnabled(9)) appendHud(out, S.f(R.string.hud_current_value, batteryCurrent()));
+        // DXVK's GpuIdleTicks is cumulative idle time from its own submission queue.
+        // Busy time/frame is an estimate (not a Vulkan timestamp-query result).
+        long idleTicks = nativeDxvkGpuIdleTicks();
+        if (lastGpuSampleMs == 0) {
+            lastGpuSampleMs = now; lastGpuIdleTicks = idleTicks; lastGpuPresentCount = count;
+        } else if (now > lastGpuSampleMs && idleTicks >= 0 && lastGpuIdleTicks >= 0 && idleTicks >= lastGpuIdleTicks) {
+            long sampleMs = now - lastGpuSampleMs;
+            float idleMs = (idleTicks - lastGpuIdleTicks) / 1000f;
+            float busyMs = Math.max(0f, Math.min((float) sampleMs, sampleMs - idleMs));
+            int frames = Math.max(0, count - lastGpuPresentCount);
+            measuredGpuLoad = 100f * busyMs / sampleMs;
+            measuredGpuTimeMs = frames > 0 ? busyMs / frames : -1f;
+            lastGpuSampleMs = now; lastGpuIdleTicks = idleTicks; lastGpuPresentCount = count;
+        } else if (idleTicks >= 0) {
+            lastGpuSampleMs = now; lastGpuIdleTicks = idleTicks; lastGpuPresentCount = count;
+        }
+        if (hudEnabled(0)) appendHud(out, S.f(R.string.hud_driver_value, driverDescription()));
+        if (hudEnabled(1)) appendHud(out, S.f(R.string.hud_fps_value, measuredFps));
+        if (hudEnabled(2)) appendHud(out, S.f(R.string.hud_load_value, "GPU", measuredGpuLoad >= 0f
+                ? String.format(java.util.Locale.US, "%.0f%%", measuredGpuLoad) : "N/A"));
+        if (hudEnabled(3)) appendHud(out, S.f(R.string.hud_gpu_time_value, measuredGpuTimeMs >= 0f
+                ? String.format(java.util.Locale.US, "~%.1f ms", measuredGpuTimeMs) : "N/A"));
+        if (hudEnabled(4)) appendHud(out, S.f(R.string.hud_ram_value, ramUsage()));
         hudView.setText(out.toString()); hudView.setVisibility(out.length() == 0 ? View.GONE : View.VISIBLE);
     }
     private void appendHud(StringBuilder out, String line) { if (out.length() > 0) out.append('\n'); out.append(line); }
     private String driverDescription() {
         try {
             String active = nativeDriverInfo();
-            if (active != null && !active.isEmpty()) return active;
+            if (active != null && !active.isEmpty()) {
+                final String prefix = "Vulkan driver: ";
+                return active.startsWith(prefix) ? active.substring(prefix.length()) : active;
+            }
         } catch (UnsatisfiedLinkError ignored) { }
         String d = Launcher.get(prefs, "driver");
         if ("custom".equals(d)) return "Custom Vulkan (selected)";
@@ -837,10 +942,29 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
     private String batteryCurrent() {
         try {
+            android.os.BatteryManager bm = (android.os.BatteryManager) getSystemService(BATTERY_SERVICE);
+            if (bm == null) return "N/A";
+            long ua = bm.getLongProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+            if (ua == Long.MIN_VALUE) return "N/A";
             Intent i = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-            if (i == null) return "N/A";
-            int ua = i.getIntExtra("current_now", Integer.MIN_VALUE);
-            return ua == Integer.MIN_VALUE ? "N/A" : String.format(java.util.Locale.US, "%+.0f mA", ua / 1000f);
+            int state = i == null ? -1 : i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
+            boolean charging = state == android.os.BatteryManager.BATTERY_STATUS_CHARGING
+                    || state == android.os.BatteryManager.BATTERY_STATUS_FULL;
+            float ma = Math.abs((float) ua) / 1000f * (charging ? 1f : -1f);
+            return String.format(java.util.Locale.US, "%+.0f mA", ma);
+        } catch (Exception e) { return "N/A"; }
+    }
+    private String ramUsage() {
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (am == null) return "N/A";
+            android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+            am.getMemoryInfo(mi);
+            if (mi.totalMem <= 0) return "N/A";
+            long used = Math.max(0L, mi.totalMem - mi.availMem);
+            double usedGb = used / 1073741824.0, totalGb = mi.totalMem / 1073741824.0;
+            float percent = 100f * used / mi.totalMem;
+            return String.format(java.util.Locale.US, "%.1f / %.1f GB (%.0f%%)", usedGb, totalGb, percent);
         } catch (Exception e) { return "N/A"; }
     }
     private String batteryLevel() {
@@ -854,25 +978,56 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
     private String cpuLoad() {
         try (BufferedReader br = new BufferedReader(new InputStreamReader(new java.io.FileInputStream("/proc/stat")))) {
-            String[] v = br.readLine().trim().split("\\s+");
-            long total = 0; for (int i = 1; i < v.length; i++) total += Long.parseLong(v[i]);
-            long idle = Long.parseLong(v[4]) + (v.length > 5 ? Long.parseLong(v[5]) : 0);
+            String line = br.readLine();
+            if (line == null || !line.startsWith("cpu ")) return "N/A";
+            String[] v = line.trim().split("\\s+");
+            // Count the first eight kernel counters only. guest/guest_nice are already
+            // included in user/nice and must not be added a second time.
+            int fields = Math.min(v.length - 1, 8);
+            if (fields < 4) return "N/A";
+            long total = 0L;
+            for (int i = 1; i <= fields; i++) total += Long.parseLong(v[i]);
+            long idle = Long.parseLong(v[4]) + (fields >= 5 ? Long.parseLong(v[5]) : 0L);
+            if (lastCpuTotal == 0L) { lastCpuTotal = total; lastCpuIdle = idle; return "N/A"; }
             long dt = total - lastCpuTotal, di = idle - lastCpuIdle;
-            lastCpuTotal = total; lastCpuIdle = idle; if (dt > 0) cpuLoadPercent = 100f * (dt - di) / dt;
-            return cpuLoadPercent >= 0 ? String.format(java.util.Locale.US, "%.0f%%", cpuLoadPercent) : "N/A";
+            lastCpuTotal = total; lastCpuIdle = idle;
+            if (dt > 0L) cpuLoadPercent = Math.max(0f, Math.min(100f, 100f * (dt - di) / dt));
+            return cpuLoadPercent >= 0f ? String.format(java.util.Locale.US, "%.0f%%", cpuLoadPercent) : "N/A";
         } catch (Exception e) { return "N/A"; }
     }
+    private long lastGpuBusy = -1L, lastGpuTotal = -1L;
     private String gpuLoad() {
-        String[] paths = { "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage", "/sys/class/kgsl/kgsl-3d0/busy_percent",
-                "/sys/devices/platform/kgsl-3d0.0/gpu_busy_percentage" };
-        for (String path : paths) { String v = readSmall(new File(path)).trim(); if (!v.isEmpty()) return v.endsWith("%") ? v : v + "%"; }
-        File devfreq = new File("/sys/class/devfreq"); File[] nodes = devfreq.listFiles();
-        if (nodes != null) for (File node : nodes) {
-            String name = node.getName().toLowerCase(java.util.Locale.ROOT);
-            String v = readSmall(new File(node, "load")).trim();
-            if (v.isEmpty()) v = readSmall(new File(node, "gpu_busy_percentage")).trim();
-            if (!v.isEmpty() && (name.contains("gpu") || name.contains("kgsl"))) return v.endsWith("%") ? v : v + "%";
+        String[] percentPaths = { "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage",
+                "/sys/class/kgsl/kgsl-3d0/busy_percent", "/sys/devices/platform/kgsl-3d0.0/gpu_busy_percentage" };
+        for (String path : percentPaths) {
+            String raw = readSmall(new File(path)).trim().replace("%", "");
+            try {
+                float value = Float.parseFloat(raw);
+                if (!Float.isNaN(value) && !Float.isInfinite(value) && value >= 0f && value <= 100f)
+                    return String.format(java.util.Locale.US, "%.0f%%", value);
+            } catch (Exception ignored) { }
         }
+        // Qualcomm KGSL exposes cumulative busy/total microseconds on many kernels.
+        // Delta sampling works even when gpu_busy_percentage is not exported.
+        String[] busyPaths = { "/sys/class/kgsl/kgsl-3d0/gpubusy",
+                "/sys/devices/platform/kgsl-3d0.0/gpubusy" };
+        for (String path : busyPaths) {
+            String raw = readSmall(new File(path)).trim();
+            if (raw.isEmpty()) continue;
+            String[] values = raw.split("[\\s,]+");
+            if (values.length < 2) continue;
+            try {
+                long busy = Long.parseLong(values[0]), total = Long.parseLong(values[1]);
+                if (lastGpuBusy >= 0L && busy >= lastGpuBusy && total > lastGpuTotal) {
+                    long db = busy - lastGpuBusy, dt = total - lastGpuTotal;
+                    lastGpuBusy = busy; lastGpuTotal = total;
+                    if (dt > 0L) return String.format(java.util.Locale.US, "%.0f%%",
+                            Math.max(0d, Math.min(100d, 100d * db / dt)));
+                }
+                lastGpuBusy = busy; lastGpuTotal = total;
+            } catch (Exception ignored) { }
+        }
+        // Never substitute cur_freq/max_freq: frequency is not GPU utilisation.
         return "N/A";
     }
     private static String readSmall(File f) {
