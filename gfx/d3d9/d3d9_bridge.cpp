@@ -223,8 +223,14 @@ D3DFORMAT nativeTextureFormat(IDirect3DDevice9* device,D3DFORMAT format,DWORD us
     IDirect3D9* d3d=nullptr;D3DDEVICE_CREATION_PARAMETERS parameters{};D3DDISPLAYMODE mode{};
     if(FAILED(device->GetDirect3D(&d3d)))return format;
     device->GetCreationParameters(&parameters);d3d->GetAdapterDisplayMode(parameters.AdapterOrdinal,&mode);
-    HRESULT supported=d3d->CheckDeviceFormat(parameters.AdapterOrdinal,parameters.DeviceType,mode.Format,usage,type,format);d3d->Release();
-    return SUCCEEDED(supported)?format:D3DFMT_A8B8G8R8;
+    HRESULT supported=d3d->CheckDeviceFormat(parameters.AdapterOrdinal,parameters.DeviceType,mode.Format,usage,type,format);
+    const bool nativeSupported=SUCCEEDED(supported);
+    NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+        "D3D9 DXT capability format=%08x usage=%08x type=%u adapterFormat=%08x check=%08x result=%s",
+        unsigned(format),unsigned(usage),unsigned(type),unsigned(mode.Format),uint32_t(supported),
+        nativeSupported?"native-BC":"CPU-RGBA");
+    d3d->Release();
+    return nativeSupported?format:D3DFMT_A8B8G8R8;
 }
 void describeOriginal(uint32_t address,D3DSURFACE_DESC* desc){auto view=compressionView(address);if(view.texture&&desc)desc->Format=static_cast<D3DFORMAT>(view.texture->format);}
 }
