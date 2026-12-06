@@ -1069,8 +1069,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** Shows the touch pad per the setting ("auto": only without a controller). */
     void updateTouchPad() {
         String mode = Launcher.get(prefs, "touch");
-        boolean show = started && (touchOverlayOverride ? touchOverlayUserState
-                : (mode.equals("on") || (mode.equals("auto") && !anyGamepad())));
+        boolean show = started && (touchPad.isEditMode() || (touchOverlayOverride ? touchOverlayUserState
+                : (mode.equals("on") || (mode.equals("auto") && !anyGamepad()))));
         if (show && touchPad.getVisibility() != View.VISIBLE) {
             touchPad.setVisibility(View.VISIBLE);
             int slot = slotFor(TOUCH_DEVICE, true); if (slot >= 0) sendPad(slot);
