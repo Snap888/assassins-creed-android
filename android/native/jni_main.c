@@ -34,7 +34,13 @@ static void log_sink(int level, const char *line) {
     pthread_mutex_lock(&g_mu);
     snprintf(g_tail[g_tail_n % TAIL_LINES], 256, "%s", line);
     g_tail_n++;
-    if (g_logfile) { fprintf(g_logfile, "[%u] %s\n", tm_thread_id(), line); fflush(g_logfile); }
+    if (g_logfile) {
+        fprintf(g_logfile, "[%u] %s\\n", tm_thread_id(), line);
+        if (level == TM_LOG_ERR || level == TM_LOG_WARN || ++g_log_lines_since_flush >= 32) {
+            fflush(g_logfile);
+            g_log_lines_since_flush = 0;
+        }
+    }
     pthread_mutex_unlock(&g_mu);
 }
 static void status_sink(const char *line) {
