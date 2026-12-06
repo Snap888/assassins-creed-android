@@ -11,7 +11,7 @@ struct CompressedTexture {
         for(uint32_t face=0;face<faces;++face)for(uint32_t level=0;level<levels;++level)
             bytes(face,level).resize(size_t(pitch(level))*((mipHeight(level)+3)/4));
     }
-    uint32_t mode()const{return format==0x31545844?1:format==0x32545844||format==0x33545844?3:5;}
+    uint32_t mode()const{return format==0x31545844?1:format==0x32545844?2:format==0x33545844?3:format==0x34545844?4:5;}
     uint32_t blockBytes()const{return mode()==1?8:16;}
     uint32_t mipWidth(uint32_t level)const{return std::max(1u,width>>level);}
     uint32_t mipHeight(uint32_t level)const{return std::max(1u,height>>level);}
