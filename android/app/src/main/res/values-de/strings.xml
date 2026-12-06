@@ -28,7 +28,7 @@
     <string name="setting_line">"%1$s:  %2$s"</string>
     <string name="set_lang">"Sprache"</string>
     <string name="set_driver">"Vulkan-Treiber"</string>
-    <string name="set_driver_vals">"Auto (Turnip)|Turnip|System"</string>
+    <string name="set_driver_vals">"Auto (Turnip)|Turnip|System|Benutzerdefiniert (ZIP)"</string>
     <string name="set_fps">"Bildrate"</string>
     <string name="set_fps_vals">"30 fps (empfohlen, wie das Original)|60 fps (schwankt in Menschenmengen)"</string>
     <string name="set_touch">"Touch-Steuerung"</string>
@@ -52,4 +52,11 @@
     <string name="imp_done">"Spieldaten importiert: %1$d Dateien, %2$.1f GB."</string>
     <string name="touch_high">"HOCH"</string>
     <string name="touch_lock">"ZIEL"</string>
+x => [
+  ["set_lang_vals",x.names],
+  ["btn_install_driver",x.button],
+  ["driver_zip_hint",x.hint],
+  ["driver_installed",x.ok],
+  ["driver_install_failed",x.fail]
+].map(([k,v])=>`    <string name="${k}">"${v.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}"</string>`).join("\n")
 </resources>
