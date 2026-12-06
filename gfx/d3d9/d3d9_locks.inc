@@ -109,44 +109,95 @@ void copyLockBack(uint32_t address,uint32_t subresource){
 }
 
 
-/* CPU-DXT fallback textures have RGBA8 native storage and a compressed shadow.
- * D3D9 UpdateTexture does not invoke guest LockRect/UnlockRect, so the ordinary
- * path would copy the still-empty native source. Decode the shadow explicitly
- * when both ends use the fallback representation. */
+/* DXT UpdateTexture must handle mixed native-BC and CPU-fallback resources.
+ * The CPU fallback keeps the original compressed blocks in CompressedTexture::bytes,
+ * while the Vulkan-facing surface is RGBA8. Native BC resources expose the blocks
+ * through LockRect. Convert only when the destination is RGBA8; otherwise copy blocks. */
 HRESULT copyCpuDxtTexture(IDirect3DBaseTexture9* source,IDirect3DBaseTexture9* destination,
                           const CompressedView& srcView,const CompressedView& dstView){
-    if(!srcView.texture||!dstView.texture)return D3DERR_INVALIDCALL;
+    if(!srcView.texture&&!dstView.texture)return D3DERR_INVALIDCALL;
     if(source->GetType()!=destination->GetType())return D3DERR_INVALIDCALL;
-    if(source->GetType()!=D3DRTYPE_TEXTURE&&source->GetType()!=D3DRTYPE_CUBETEXTURE)return D3DERR_INVALIDCALL;
-    auto& src=*srcView.texture;auto& dst=*dstView.texture;
-    if(src.width!=dst.width||src.height!=dst.height||src.levels!=dst.levels||src.faces!=dst.faces)
+    const auto type=source->GetType();
+    if(type!=D3DRTYPE_TEXTURE&&type!=D3DRTYPE_CUBETEXTURE)return D3DERR_INVALIDCALL;
+    const uint32_t faces=type==D3DRTYPE_CUBETEXTURE?6u:1u;
+    const uint32_t srcLevels=source->GetLevelCount(),dstLevels=destination->GetLevelCount();
+    if(!srcLevels||srcLevels!=dstLevels)return D3DERR_INVALIDCALL;
+    const uint32_t originalFormat=srcView.texture?srcView.texture->format:dstView.texture->format;
+    if(srcView.texture&&dstView.texture&&srcView.texture->format!=dstView.texture->format)
         return D3DERR_INVALIDCALL;
-    uint32_t faces=src.faces,levels=std::min(src.levels,dst.levels);
-    for(uint32_t face=0;face<faces;++face)for(uint32_t level=0;level<levels;++level){
-        uint32_t width=src.mipWidth(level),height=src.mipHeight(level);
-        const auto& raw=src.bytes(face,level);
-        auto rgba=decodeDXT(src.mode(),width,height,raw.data(),raw.size());
-        IDirect3DSurface9* surface=nullptr;HRESULT status;
-        if(source->GetType()==D3DRTYPE_TEXTURE)
-            status=static_cast<IDirect3DTexture9*>(destination)->GetSurfaceLevel(level,&surface);
-        else
-            status=static_cast<IDirect3DCubeTexture9*>(destination)->GetCubeMapSurface(static_cast<D3DCUBEMAP_FACES>(face),level,&surface);
-        if(FAILED(status)||!surface)return FAILED(status)?status:D3DERR_INVALIDCALL;
-        D3DSURFACE_DESC desc{};status=surface->GetDesc(&desc);
-        if(FAILED(status)||desc.Width!=width||desc.Height!=height||desc.Format!=D3DFMT_A8B8G8R8){
-            surface->Release();return FAILED(status)?status:D3DERR_INVALIDCALL;
+    const uint32_t mode=srcView.texture?srcView.texture->mode():dstView.texture->mode();
+    const uint32_t blockBytes=mode==1?8u:16u;
+    for(uint32_t face=0;face<faces;++face)for(uint32_t level=0;level<srcLevels;++level){
+        IDirect3DSurface9 *srcSurface=nullptr,*dstSurface=nullptr;
+        HRESULT status;
+        if(type==D3DRTYPE_TEXTURE){
+            status=static_cast<IDirect3DTexture9*>(source)->GetSurfaceLevel(level,&srcSurface);
+            if(SUCCEEDED(status))status=static_cast<IDirect3DTexture9*>(destination)->GetSurfaceLevel(level,&dstSurface);
+        }else{
+            status=static_cast<IDirect3DCubeTexture9*>(source)->GetCubeMapSurface(static_cast<D3DCUBEMAP_FACES>(face),level,&srcSurface);
+            if(SUCCEEDED(status))status=static_cast<IDirect3DCubeTexture9*>(destination)->GetCubeMapSurface(static_cast<D3DCUBEMAP_FACES>(face),level,&dstSurface);
         }
-        D3DLOCKED_RECT locked{};status=surface->LockRect(&locked,nullptr,0);
-        if(FAILED(status)){surface->Release();return status;}
-        if(locked.Pitch<static_cast<INT>(width*4)){
-            surface->UnlockRect();surface->Release();return D3DERR_INVALIDCALL;
+        if(FAILED(status)||!srcSurface||!dstSurface){
+            if(srcSurface)srcSurface->Release();if(dstSurface)dstSurface->Release();
+            return FAILED(status)?status:D3DERR_INVALIDCALL;
         }
-        for(uint32_t y=0;y<height;++y)
-            std::memcpy(static_cast<uint8_t*>(locked.pBits)+size_t(y)*locked.Pitch,
-                        rgba.data()+size_t(y)*width*4,size_t(width)*4);
-        status=surface->UnlockRect();surface->Release();
+        D3DSURFACE_DESC srcDesc{},dstDesc{};
+        status=srcSurface->GetDesc(&srcDesc);
+        if(SUCCEEDED(status))status=dstSurface->GetDesc(&dstDesc);
+        if(FAILED(status)||srcDesc.Width!=dstDesc.Width||srcDesc.Height!=dstDesc.Height){
+            srcSurface->Release();dstSurface->Release();
+            return FAILED(status)?status:D3DERR_INVALIDCALL;
+        }
+        const uint32_t width=srcDesc.Width,height=srcDesc.Height;
+        const uint32_t blocksWide=(width+3)/4,blocksHigh=(height+3)/4;
+        const uint32_t rowBytes=blocksWide*blockBytes;
+        std::vector<uint8_t> raw(size_t(rowBytes)*blocksHigh);
+        if(srcView.texture){
+            const auto& shadow=srcView.texture->bytes(face,level);
+            if(shadow.size()<raw.size()){srcSurface->Release();dstSurface->Release();return D3DERR_INVALIDCALL;}
+            std::memcpy(raw.data(),shadow.data(),raw.size());
+        }else{
+            if(srcDesc.Format!=originalFormat){srcSurface->Release();dstSurface->Release();return D3DERR_INVALIDCALL;}
+            D3DLOCKED_RECT locked{};
+            status=srcSurface->LockRect(&locked,nullptr,D3DLOCK_READONLY);
+            if(FAILED(status)){srcSurface->Release();dstSurface->Release();return status;}
+            if(locked.Pitch<static_cast<INT>(rowBytes)){
+                srcSurface->UnlockRect();srcSurface->Release();dstSurface->Release();return D3DERR_INVALIDCALL;
+            }
+            for(uint32_t y=0;y<blocksHigh;++y)
+                std::memcpy(raw.data()+size_t(y)*rowBytes,static_cast<const uint8_t*>(locked.pBits)+size_t(y)*locked.Pitch,rowBytes);
+            status=srcSurface->UnlockRect();
+            if(FAILED(status)){srcSurface->Release();dstSurface->Release();return status;}
+        }
+        if(dstView.texture){
+            if(dstDesc.Format!=D3DFMT_A8B8G8R8){srcSurface->Release();dstSurface->Release();return D3DERR_INVALIDCALL;}
+            auto rgba=decodeDXT(mode,width,height,raw.data(),raw.size());
+            D3DLOCKED_RECT locked{};
+            status=dstSurface->LockRect(&locked,nullptr,0);
+            if(FAILED(status)){srcSurface->Release();dstSurface->Release();return status;}
+            if(locked.Pitch<static_cast<INT>(width*4)){
+                dstSurface->UnlockRect();srcSurface->Release();dstSurface->Release();return D3DERR_INVALIDCALL;
+            }
+            for(uint32_t y=0;y<height;++y)
+                std::memcpy(static_cast<uint8_t*>(locked.pBits)+size_t(y)*locked.Pitch,
+                            rgba.data()+size_t(y)*width*4,size_t(width)*4);
+            status=dstSurface->UnlockRect();
+            if(SUCCEEDED(status))dstView.texture->bytes(face,level)=raw;
+        }else{
+            if(dstDesc.Format!=originalFormat){srcSurface->Release();dstSurface->Release();return D3DERR_INVALIDCALL;}
+            D3DLOCKED_RECT locked{};
+            status=dstSurface->LockRect(&locked,nullptr,0);
+            if(FAILED(status)){srcSurface->Release();dstSurface->Release();return status;}
+            if(locked.Pitch<static_cast<INT>(rowBytes)){
+                dstSurface->UnlockRect();srcSurface->Release();dstSurface->Release();return D3DERR_INVALIDCALL;
+            }
+            for(uint32_t y=0;y<blocksHigh;++y)
+                std::memcpy(static_cast<uint8_t*>(locked.pBits)+size_t(y)*locked.Pitch,
+                            raw.data()+size_t(y)*rowBytes,rowBytes);
+            status=dstSurface->UnlockRect();
+        }
+        srcSurface->Release();dstSurface->Release();
         if(FAILED(status))return status;
-        dst.bytes(face,level)=raw;
     }
     return D3D_OK;
 }
