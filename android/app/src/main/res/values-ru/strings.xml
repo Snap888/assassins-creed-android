@@ -117,5 +117,5 @@
     <string name="menu_exit_game">Выйти из игры</string>
     <string name="menu_exit_confirm">Вы действительно хотите выйти из игры?</string>
     <string name="set_dxt">Обработка сжатых текстур</string>
-    <string-array name="set_dxt_vals"><item>Автоматически (рекомендуется)</item><item>Декодирование DXT на CPU (совместимость)</item></string-array>
+    <string name="set_dxt_vals">Автоматически (рекомендуется)|Декодирование DXT на CPU (совместимость)</string>
 </resources>
