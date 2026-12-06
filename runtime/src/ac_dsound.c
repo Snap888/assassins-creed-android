@@ -255,7 +255,7 @@ static int open_output(void) {
     AAudioStreamBuilder_setContentType(bld, AAUDIO_CONTENT_TYPE_MUSIC);
     AAudioStreamBuilder_setDataCallback(bld, aa_cb, NULL);
     AAudioStreamBuilder_setErrorCallback(bld, aa_err, NULL);
-    const aaudio_audio_format_t formats[] = { AAUDIO_FORMAT_PCM_FLOAT, AAUDIO_FORMAT_PCM_I16 };
+    const aaudio_format_t formats[] = { AAUDIO_FORMAT_PCM_FLOAT, AAUDIO_FORMAT_PCM_I16 };
     for (unsigned i = 0; i < sizeof(formats) / sizeof(formats[0]); ++i) {
         AAudioStreamBuilder_setFormat(bld, formats[i]);
         result = AAudioStreamBuilder_openStream(bld, &st);
