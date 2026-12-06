@@ -100,8 +100,9 @@ void copyLockBack(uint32_t address,uint32_t subresource){
             std::memcpy(static_cast<uint8_t*>(data.native)+row*data.nativePitch,pixels.data()+((size_t(data.rectangle.top)+row)*width+data.rectangle.left)*4,(data.rectangle.right-data.rectangle.left)*4);
         if(dxtLogIndex<24){
             uint32_t compressedHash=2166136261u,rgbaHash=2166136261u;
-            for(uint8_t value:raw)compressedHash=(compressedHash^value)*16777619u;
-            for(uint8_t value:pixels)rgbaHash=(rgbaHash^value)*16777619u;
+            const size_t rawStep=std::max<size_t>(1,raw.size()/4096),rgbaStep=std::max<size_t>(1,pixels.size()/4096);
+            for(size_t i=0;i<raw.size();i+=rawStep)compressedHash=(compressedHash^raw[i])*16777619u;
+            for(size_t i=0;i<pixels.size();i+=rgbaStep)rgbaHash=(rgbaHash^pixels[i])*16777619u;
             NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","DXT Decode #%u object=%08x subresource=%u fmt=%08x size=%ux%u compressedHash=%08x rgbaHash=%08x firstRGBA=%02x%02x%02x%02x",
                 dxtLogIndex,address,subresource,texture.format,width,height,compressedHash,rgbaHash,
                 pixels.size()>0?pixels[0]:0,pixels.size()>1?pixels[1]:0,pixels.size()>2?pixels[2]:0,pixels.size()>3?pixels[3]:0);
