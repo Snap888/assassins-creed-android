@@ -2,6 +2,7 @@
 #include "dxt_decode.h"
 #include <memory>
 #include <algorithm>
+#include <utility>
 struct CompressedTexture {
     uint32_t format,width,height,levels,faces;
     std::vector<std::vector<uint8_t>> data;
