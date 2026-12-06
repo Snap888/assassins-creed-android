@@ -57,7 +57,10 @@ static bool probeVulkanDriverHasAdapter(void* gipaRaw, std::string* outName = nu
         if (enumDevs(inst, &one, &dev) == VK_SUCCESS && dev != VK_NULL_HANDLE) {
             VkPhysicalDeviceProperties props{};
             getProps(dev, &props);
-            *outName = props.deviceName;
+            *outName = std::string(props.deviceName) + " / driver " +
+                std::to_string(VK_VERSION_MAJOR(props.driverVersion)) + "." +
+                std::to_string(VK_VERSION_MINOR(props.driverVersion)) + "." +
+                std::to_string(VK_VERSION_PATCH(props.driverVersion));
         }
     }
     if (destroyInst) destroyInst(inst, nullptr);
@@ -101,7 +104,10 @@ static std::string querySystemVulkanGpu(uint32_t* outVendorId) {
                     VkPhysicalDeviceProperties props{};
                     getProps(dev, &props);
                     if (outVendorId) *outVendorId = props.vendorID;
-                    name = props.deviceName;
+                    name = std::string(props.deviceName) + " / driver " +
+                        std::to_string(VK_VERSION_MAJOR(props.driverVersion)) + "." +
+                        std::to_string(VK_VERSION_MINOR(props.driverVersion)) + "." +
+                        std::to_string(VK_VERSION_PATCH(props.driverVersion));
                 }
                 if (destroyInst) destroyInst(inst, nullptr);
             }
@@ -147,7 +153,9 @@ extern "C" void acLoadCustomVulkanDriver(const char* tempDir) {
         const char* mode = std::getenv("AC_VK_DRIVER");
         if (!mode || !*mode) mode = "auto";
         if (std::strcmp(mode, "system") == 0) {
-            setSummary("Vulkan driver: System (manually selected)", "");
+            uint32_t vendorId = 0;
+            std::string systemGpu = querySystemVulkanGpu(&vendorId);
+            setSummary("Vulkan driver: System (%s)", systemGpu.empty() ? "version unavailable" : systemGpu.c_str());
             setenv("AC_VSYNC", "1", 0);
             return;
         }
