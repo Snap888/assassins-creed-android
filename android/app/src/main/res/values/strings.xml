@@ -117,5 +117,5 @@
     <string name="menu_exit_game">Exit game</string>
     <string name="menu_exit_confirm">Are you sure you want to exit the game?</string>
     <string name="set_dxt">Compressed texture handling</string>
-    <string-array name="set_dxt_vals"><item>Automatic (recommended)</item><item>CPU DXT decode (compatibility)</item></string-array>
+    <string name="set_dxt_vals">Automatic (recommended)|CPU DXT decode (compatibility)</string>
 </resources>
