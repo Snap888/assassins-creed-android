@@ -58,6 +58,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     static native void nativeSetSurface(Surface surface);
     static native int nativePresentCount();
     static native String nativeDriverInfo();
+    static native long nativeDxvkGpuIdleTicks();
     static native void nativePad(int index, boolean connected, int buttons, int lt, int rt, int lx, int ly, int rx, int ry);
     static native void nativeKey(int vk, boolean down);
     static native void nativeMouse(float nx, float ny, int buttons, int wheel);
@@ -103,6 +104,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private boolean editorPadWasVisible;
     private boolean touchOverlayOverride, touchOverlayUserState;
     private int lastPresentCount; private long lastFpsSampleMs; private float measuredFps;
+    private long lastGpuIdleTicks = -1L, lastGpuSampleMs;
+    private int lastGpuPresentCount;
+    private float measuredGpuLoad = -1f, measuredGpuTimeMs = -1f;
     private long lastCpuTotal, lastCpuIdle; private float cpuLoadPercent = -1f;
     private static MainActivity current;
 
@@ -683,20 +687,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     private static final String[] HUD_KEYS = {
-            "hud_fps", "hud_driver", "hud_renderer", "hud_gpu_temp", "hud_cpu_temp",
-            "hud_battery_temp", "hud_cpu_load", "hud_gpu_load", "hud_battery_level",
-            "hud_battery_load", "hud_ram"
+            "hud_driver", "hud_fps", "hud_gpu_load", "hud_gpu_time", "hud_ram"
     };
     private static final int[] HUD_LABELS = {
-            R.string.hud_fps, R.string.hud_driver, R.string.hud_renderer, R.string.hud_gpu_temp,
-            R.string.hud_cpu_temp, R.string.hud_battery_temp, R.string.hud_cpu_load,
-            R.string.hud_gpu_load, R.string.hud_battery_level, R.string.hud_battery_load,
-            R.string.hud_ram
+            R.string.hud_driver, R.string.hud_fps, R.string.hud_gpu_load,
+            R.string.hud_gpu_time, R.string.hud_ram
     };
-    // Show useful live metrics by default; every line remains independently configurable.
+    // The compact HUD is limited to the five requested graphics/runtime metrics.
     private boolean hudEnabled(int i) {
-        boolean enabledByDefault = i == 0 || i == 6 || i == 7 || i == 9 || i == 10;
-        return prefs.getBoolean(HUD_KEYS[i], enabledByDefault);
+        return prefs.getBoolean(HUD_KEYS[i], true);
     }
 
     private void showOverlaySettings() {
@@ -787,24 +786,39 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
     private void updateHudMetrics() {
         if (hudView == null || !started) return;
-        StringBuilder out = new StringBuilder(); int count = nativePresentCount(); long now = SystemClock.elapsedRealtime();
+        StringBuilder out = new StringBuilder();
+        int count = nativePresentCount();
+        long now = SystemClock.elapsedRealtime();
         if (lastFpsSampleMs == 0) { lastFpsSampleMs = now; lastPresentCount = count; }
         long elapsed = now - lastFpsSampleMs;
         if (elapsed >= 500) {
-            int frames = count - lastPresentCount; measuredFps = frames >= 0 ? frames * 1000f / elapsed : 0f;
+            int frames = count - lastPresentCount;
+            measuredFps = frames >= 0 ? frames * 1000f / elapsed : 0f;
             lastPresentCount = count; lastFpsSampleMs = now;
         }
-        if (hudEnabled(0)) appendHud(out, S.f(R.string.hud_fps_value, measuredFps));
-        if (hudEnabled(1)) appendHud(out, S.f(R.string.hud_driver_value, driverDescription()));
-        if (hudEnabled(2)) appendHud(out, S.t(R.string.hud_renderer_value));
-        if (hudEnabled(3)) appendHud(out, S.f(R.string.hud_temp_value, "GPU", thermalTemp("gpu")));
-        if (hudEnabled(4)) appendHud(out, S.f(R.string.hud_temp_value, "CPU", thermalTemp("cpu")));
-        if (hudEnabled(5)) appendHud(out, S.f(R.string.hud_temp_value, "BAT", batteryTemp()));
-        if (hudEnabled(6)) appendHud(out, S.f(R.string.hud_load_value, "CPU", cpuLoad()));
-        if (hudEnabled(7)) appendHud(out, S.f(R.string.hud_load_value, "GPU", gpuLoad()));
-        if (hudEnabled(8)) appendHud(out, S.f(R.string.hud_battery_value, batteryLevel()));
-        if (hudEnabled(9)) appendHud(out, S.f(R.string.hud_current_value, batteryCurrent()));
-        if (hudEnabled(10)) appendHud(out, S.f(R.string.hud_ram_value, ramUsage()));
+        // DXVK's GpuIdleTicks is cumulative idle time from its own submission queue.
+        // Busy time/frame is an estimate (not a Vulkan timestamp-query result).
+        long idleTicks = nativeDxvkGpuIdleTicks();
+        if (lastGpuSampleMs == 0) {
+            lastGpuSampleMs = now; lastGpuIdleTicks = idleTicks; lastGpuPresentCount = count;
+        } else if (now > lastGpuSampleMs && idleTicks >= 0 && lastGpuIdleTicks >= 0 && idleTicks >= lastGpuIdleTicks) {
+            long sampleMs = now - lastGpuSampleMs;
+            float idleMs = (idleTicks - lastGpuIdleTicks) / 1000f;
+            float busyMs = Math.max(0f, Math.min((float) sampleMs, sampleMs - idleMs));
+            int frames = Math.max(0, count - lastGpuPresentCount);
+            measuredGpuLoad = 100f * busyMs / sampleMs;
+            measuredGpuTimeMs = frames > 0 ? busyMs / frames : -1f;
+            lastGpuSampleMs = now; lastGpuIdleTicks = idleTicks; lastGpuPresentCount = count;
+        } else if (idleTicks >= 0) {
+            lastGpuSampleMs = now; lastGpuIdleTicks = idleTicks; lastGpuPresentCount = count;
+        }
+        if (hudEnabled(0)) appendHud(out, S.f(R.string.hud_driver_value, driverDescription()));
+        if (hudEnabled(1)) appendHud(out, S.f(R.string.hud_fps_value, measuredFps));
+        if (hudEnabled(2)) appendHud(out, S.f(R.string.hud_load_value, "GPU", measuredGpuLoad >= 0f
+                ? String.format(java.util.Locale.US, "%.0f%%", measuredGpuLoad) : "N/A"));
+        if (hudEnabled(3)) appendHud(out, S.f(R.string.hud_gpu_time_value, measuredGpuTimeMs >= 0f
+                ? String.format(java.util.Locale.US, "~%.1f ms", measuredGpuTimeMs) : "N/A"));
+        if (hudEnabled(4)) appendHud(out, S.f(R.string.hud_ram_value, ramUsage()));
         hudView.setText(out.toString()); hudView.setVisibility(out.length() == 0 ? View.GONE : View.VISIBLE);
     }
     private void appendHud(StringBuilder out, String line) { if (out.length() > 0) out.append('\n'); out.append(line); }
