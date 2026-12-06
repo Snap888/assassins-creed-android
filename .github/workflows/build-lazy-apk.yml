@@ -53,6 +53,11 @@ jobs:
       - name: Clean-tree and IP audit
         run: python3 tools/audit_clean_tree.py
 
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
+          df -h
+
       - name: Show runner resources
         run: |
           df -h
