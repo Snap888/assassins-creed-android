@@ -905,7 +905,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             String raw = readSmall(new File(path)).trim().replace("%", "");
             try {
                 float value = Float.parseFloat(raw);
-                if (Float.isFinite(value) && value >= 0f && value <= 100f)
+                if (!Float.isNaN(value) && !Float.isInfinite(value) && value >= 0f && value <= 100f)
                     return String.format(java.util.Locale.US, "%.0f%%", value);
             } catch (Exception ignored) { }
         }
