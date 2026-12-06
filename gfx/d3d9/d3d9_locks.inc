@@ -88,7 +88,7 @@ void copyLockBack(uint32_t address,uint32_t subresource){
     uint64_t t0=data.buffer?lockClock():0;
     if(data.buffer&&!(data.flags&D3DLOCK_READONLY))lockStats.bytesOut+=data.size;if(!(data.flags&D3DLOCK_READONLY))for(uint32_t slice=0;slice<data.depth;++slice)for(uint32_t row=0;row<data.rows;++row)
         if(!data.compressed.texture)std::memcpy(static_cast<uint8_t*>(data.native)+slice*data.slicePitch+row*data.pitch,static_cast<const uint8_t*>(pointer(data.guest))+slice*data.slicePitch+row*data.pitch,data.rowBytes);
-    if(blockCompressed(static_cast<D3DFORMAT>(data.format))){
+    if(blockCompressed(static_cast<D3DFORMAT>(data.format))&&!(data.flags&D3DLOCK_READONLY)){
         static std::atomic<uint32_t> nativeDxtUnlockLogCount{0};
         uint32_t n=nativeDxtUnlockLogCount.fetch_add(1,std::memory_order_relaxed);
         if(n<192){const auto* first=static_cast<const uint8_t*>(data.native);
