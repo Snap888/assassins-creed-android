@@ -35,7 +35,7 @@ static void log_sink(int level, const char *line) {
     snprintf(g_tail[g_tail_n % TAIL_LINES], 256, "%s", line);
     g_tail_n++;
     if (g_logfile) {
-        fprintf(g_logfile, "[%u] %s\\n", tm_thread_id(), line);
+        fprintf(g_logfile, "[%u] %s\n", tm_thread_id(), line);
         if (level == TM_LOG_ERR || level == TM_LOG_WARN || ++g_log_lines_since_flush >= 32) {
             fflush(g_logfile);
             g_log_lines_since_flush = 0;
