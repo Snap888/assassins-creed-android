@@ -5,6 +5,7 @@ name: Build Android APK (Lazy JIT)
 on:
   push:
     branches: [main]
+    tags: ["v*"]
     paths:
       - ".github/workflows/build-lazy-apk.yml"
       - "android/**"
@@ -31,9 +32,6 @@ on:
       - "third_party/**"
       - "build.sh"
       - "port/**"
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
     inputs:
       publish_release:
