@@ -117,6 +117,8 @@ public class TouchPad extends View {
         movementMode = layoutPrefs.getString("touch_movement_mode", "stick");
         cameraMode = layoutPrefs.getString("touch_camera_mode", "stick");
         cameraInvertY = layoutPrefs.getBoolean("touch_camera_invert_y", false);
+        // Assassin's Creed's original HIGH-profile control is a tap-to-toggle latch.
+        for (Btn b : btns) if (b.bit == RT) b.toggleMode = true;
         loadLayout();
         ring.setStyle(Paint.Style.STROKE);
         text.setTextAlign(Paint.Align.CENTER);
