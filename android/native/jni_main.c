@@ -182,6 +182,13 @@ JNIEXPORT void JNICALL Java_ch_plum_acrecomp_MainActivity_nativeSetSurface(JNIEn
     if (w) ANativeWindow_release(w);
 }
 
+extern const char* acGetVulkanDriverSummary(void);
+JNIEXPORT jstring JNICALL Java_ch_plum_acrecomp_MainActivity_nativeDriverInfo(JNIEnv *env, jclass c) {
+    (void)c;
+    const char* summary = acGetVulkanDriverSummary();
+    return (*env)->NewStringUTF(env, summary ? summary : "Vulkan driver: unavailable");
+}
+
 JNIEXPORT jint JNICALL Java_ch_plum_acrecomp_MainActivity_nativePresentCount(JNIEnv *env, jclass c) {
     (void)env; (void)c;
     return (jint)tm_gfx_present_count();
