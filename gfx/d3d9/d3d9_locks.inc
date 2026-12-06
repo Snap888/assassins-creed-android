@@ -1,4 +1,4 @@
-struct ResourceLock {void* native;uint32_t guest,size,pitch,rowBytes,rows,flags;CompressedView compressed{};RECT rectangle{};uint32_t nativePitch{};uint32_t slicePitch{},depth{1};bool buffer{false},shadow{false};uint32_t bufferOffset{0};};
+struct ResourceLock {void* native;uint32_t guest,size,pitch,rowBytes,rows,flags;CompressedView compressed{};RECT rectangle{};uint32_t nativePitch{};uint32_t slicePitch{},depth{1};bool buffer{false},shadow{false};uint32_t bufferOffset{0};uint32_t format{0};};
 std::map<uint64_t,ResourceLock> resourceLocks;
 uint64_t lockKey(uint32_t object,uint32_t subresource){return (uint64_t(object)<<32)|subresource;}
 uint32_t rowBytes(D3DFORMAT format,uint32_t width){
@@ -48,7 +48,9 @@ HRESULT lockPixels(uint32_t address,uint32_t subresource,const D3DSURFACE_DESC& 
     uint64_t size=uint64_t(native.Pitch)*rows;if(size>0x7fffffff)throw std::runtime_error("D3D9 lock allocation too large");
     uint32_t temporary=allocateGuest(size);
     if(!(flags&D3DLOCK_DISCARD))for(uint32_t row=0;row<rows;++row)std::memcpy(static_cast<uint8_t*>(pointer(temporary))+row*native.Pitch,static_cast<const uint8_t*>(native.pBits)+row*native.Pitch,bytes);
-    resourceLocks.emplace(lockKey(address,subresource),ResourceLock{native.pBits,temporary,static_cast<uint32_t>(size),static_cast<uint32_t>(native.Pitch),bytes,rows,flags});
+    ResourceLock nativeLock{native.pBits,temporary,static_cast<uint32_t>(size),static_cast<uint32_t>(native.Pitch),bytes,rows,flags};
+    nativeLock.format=desc.Format;
+    resourceLocks.emplace(lockKey(address,subresource),nativeLock);
     write(output,native.Pitch);write(output+4,temporary);return D3D_OK;
 }
 uint64_t lockClock(){return uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());}
@@ -86,6 +88,17 @@ void copyLockBack(uint32_t address,uint32_t subresource){
     uint64_t t0=data.buffer?lockClock():0;
     if(data.buffer&&!(data.flags&D3DLOCK_READONLY))lockStats.bytesOut+=data.size;if(!(data.flags&D3DLOCK_READONLY))for(uint32_t slice=0;slice<data.depth;++slice)for(uint32_t row=0;row<data.rows;++row)
         if(!data.compressed.texture)std::memcpy(static_cast<uint8_t*>(data.native)+slice*data.slicePitch+row*data.pitch,static_cast<const uint8_t*>(pointer(data.guest))+slice*data.slicePitch+row*data.pitch,data.rowBytes);
+    if(blockCompressed(static_cast<D3DFORMAT>(data.format))){
+        static std::atomic<uint32_t> nativeDxtUnlockLogCount{0};
+        uint32_t n=nativeDxtUnlockLogCount.fetch_add(1,std::memory_order_relaxed);
+        if(n<192){const auto* first=static_cast<const uint8_t*>(data.native);
+            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+                "D3D9 DXT UnlockWrite object=%08x format=%08x pitch=%u rowBytes=%u blockRows=%u flags=%08x firstBlock=%02x%02x%02x%02x%02x%02x%02x%02x",
+                address,data.format,data.pitch,data.rowBytes,data.rows,data.flags,
+                first?first[0]:0,first?first[1]:0,first?first[2]:0,first?first[3]:0,
+                first?first[4]:0,first?first[5]:0,first?first[6]:0,first?first[7]:0);
+        }
+    }
     if(data.compressed.texture&&!(data.flags&D3DLOCK_READONLY)){
         auto& texture=*data.compressed.texture;auto& raw=texture.bytes(data.compressed.face,data.compressed.level);
         uint32_t offset=(data.rectangle.top/4)*data.pitch+(data.rectangle.left/4)*texture.blockBytes();
