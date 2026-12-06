@@ -215,6 +215,16 @@ D3DPRESENT_PARAMETERS presentation(uint32_t address){
 }
 #include "d3d9_locks.inc"
 bool compressedFormat(D3DFORMAT format){return format>=D3DFMT_DXT1&&format<=D3DFMT_DXT5;}
+extern "C" const char* acGetVulkanDriverSummary(void);
+bool preferCpuDxtForKnownTurnipBug(){
+    const char* summary=acGetVulkanDriverSummary();
+    if(!summary||!std::strstr(summary,"Turnip")||!std::strstr(summary,"Adreno (TM) 740"))return false;
+    const char* forceNative=std::getenv("AC_DXT_FORCE_NATIVE");
+    if(forceNative&&(*forceNative=='1'||*forceNative=='y'||*forceNative=='Y'))return false;
+    static bool logged=false;
+    if(!logged){logged=true;NFS_RUNTIME_LOG(ANDROID_LOG_WARN,"D3D9","Adreno 740 + Turnip compatibility profile: decoding BC textures to RGBA8 (override with AC_DXT_FORCE_NATIVE=1)");}
+    return true;
+}
 D3DFORMAT nativeTextureFormat(IDirect3DDevice9* device,D3DFORMAT format,DWORD usage,D3DRESOURCETYPE type){
     if(!compressedFormat(format)||(usage&(D3DUSAGE_RENDERTARGET|D3DUSAGE_DEPTHSTENCIL)))return format;
     const char* cpuDxtEnv=std::getenv("AC_CPU_DXT");
@@ -431,10 +441,18 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
                     "DXT CreateTexture native allocation failed=%08x; RGBA8 retry=%08x result=%08x",
                     uint32_t(nativeStatus),unsigned(format),uint32_t(status));
             }
-            if(compressedFormat(original))NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 CreateTexture %ux%u levels=%u usage=%08x format=%08x nativeFormat=%08x pool=%u status=%08x cpuRetry=%u",
-                args[1],args[2],args[3],args[4],unsigned(original),unsigned(format),args[6],uint32_t(status),retriedCpuDxt?1u:0u);
+            static std::atomic<uint32_t> createTextureLogCount{0};
+            uint32_t createLogIndex=createTextureLogCount.fetch_add(1,std::memory_order_relaxed);
+            if(compressedFormat(original)&&(createLogIndex<24||FAILED(status)||retriedCpuDxt))
+                NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 CreateTexture #%u %ux%u levels=%u usage=%08x format=%08x nativeFormat=%08x pool=%u status=%08x cpuRetry=%u",
+                    createLogIndex,args[1],args[2],args[3],args[4],unsigned(original),unsigned(format),args[6],uint32_t(status),retriedCpuDxt?1u:0u);
             uint32_t address=SUCCEEDED(status)?wrap(texture,Kind::Texture):0;
-            if(address&&format!=original){objects.at(address).compressed.texture=std::make_shared<CompressedTexture>(original,args[1],args[2],texture->GetLevelCount(),1);NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","CPU DXT fallback texture %ux%u format=%u",args[1],args[2],original);}
+            if(address&&format!=original){
+                objects.at(address).compressed.texture=std::make_shared<CompressedTexture>(original,args[1],args[2],texture->GetLevelCount(),1);
+                static std::atomic<uint32_t> cpuFallbackLogCount{0};
+                if(cpuFallbackLogCount.fetch_add(1,std::memory_order_relaxed)<16)
+                    NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","CPU DXT fallback texture %ux%u format=%u",args[1],args[2],original);
+            }
             write(args[7],address);return status;}
         case 25:{*argumentCount=8;if(args[7])throw std::runtime_error("Shared cube handle pending");if(!args[6])return D3DERR_INVALIDCALL;
             auto original=static_cast<D3DFORMAT>(args[4]),format=nativeTextureFormat(device,original,args[3],D3DRTYPE_CUBETEXTURE);IDirect3DCubeTexture9* texture=nullptr;
@@ -452,7 +470,10 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
                     "DXT CreateCubeTexture native allocation failed=%08x; RGBA8 retry=%08x result=%08x",
                     uint32_t(nativeStatus),unsigned(format),uint32_t(status));
             }
-            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 CreateCubeTexture edge=%u levels=%u usage=%08x format=%u nativeFormat=%u pool=%u status=%08x output=%08x cpuRetry=%u",args[1],args[2],args[3],unsigned(original),unsigned(format),args[5],uint32_t(status),args[6],retriedCpuDxt?1u:0u);
+            static std::atomic<uint32_t> createCubeLogCount{0};
+            uint32_t cubeLogIndex=createCubeLogCount.fetch_add(1,std::memory_order_relaxed);
+            if(cubeLogIndex<8||FAILED(status)||retriedCpuDxt)
+                NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 CreateCubeTexture #%u edge=%u levels=%u usage=%08x format=%u nativeFormat=%u pool=%u status=%08x output=%08x cpuRetry=%u",cubeLogIndex,args[1],args[2],args[3],unsigned(original),unsigned(format),args[5],uint32_t(status),args[6],retriedCpuDxt?1u:0u);
             uint32_t address=SUCCEEDED(status)?wrap(texture,Kind::Cube):0;
             if(address&&format!=original)objects.at(address).compressed.texture=std::make_shared<CompressedTexture>(original,args[1],args[1],texture->GetLevelCount(),6);
             write(args[6],address);return status;}
