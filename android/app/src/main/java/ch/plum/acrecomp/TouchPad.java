@@ -55,23 +55,23 @@ public class TouchPad extends View {
             BLUE = Color.rgb(64, 128, 222), YELLOW = Color.rgb(232, 190, 40),
             ORANGE = Color.rgb(240, 146, 36), GREY = Color.rgb(200, 204, 212);
 
+    // Keep Assassin's Creed's original default button layout; the editor can add L3/R3
+    // and reposition, resize, recolor via action mapping, or hide controls as needed.
     private final ArrayList<Btn> btns = new ArrayList<>(Arrays.asList(
-            new Btn("A", A, true, 0.30f, 0.82f, 0.070f, GREEN),
-            new Btn("B", B, true, 0.14f, 0.68f, 0.070f, RED),
-            new Btn("X", X, true, 0.45f, 0.68f, 0.070f, BLUE),
-            new Btn("Y", Y, true, 0.30f, 0.54f, 0.070f, YELLOW),
-            new Btn(S.t(R.string.touch_high), RT, true, 0.14f, 0.34f, 0.088f, ORANGE),
-            new Btn(S.t(R.string.touch_lock), LT, true, 0.36f, 0.30f, 0.072f, GREY),
-            new Btn("RB", RB, true, 0.14f, 0.13f, 0.052f, GREY),
-            new Btn("LB", LB, true, 0.36f, 0.11f, 0.052f, GREY),
-            new Btn("☰", START, true, 0.62f, 0.08f, 0.046f, GREY),
-            new Btn("◫", BACK, false, 0.62f, 0.08f, 0.046f, GREY),
-            new Btn("L3", L3, false, 0.14f, 0.48f, 0.050f, GREY),
-            new Btn("R3", R3, true, 0.62f, 0.28f, 0.050f, GREY),
-            new Btn("▲", DUP, false, 0.22f, 0.12f, 0.048f, GREY),
-            new Btn("▼", DDOWN, false, 0.22f, 0.32f, 0.048f, GREY),
-            new Btn("◀", DLEFT, false, 0.11f, 0.22f, 0.048f, GREY),
-            new Btn("▶", DRIGHT, false, 0.33f, 0.22f, 0.048f, GREY)
+            new Btn("A", A, true, 0.30f, 0.80f, 0.075f, GREEN),
+            new Btn("B", B, true, 0.15f, 0.65f, 0.075f, RED),
+            new Btn("X", X, true, 0.45f, 0.65f, 0.075f, BLUE),
+            new Btn("Y", Y, true, 0.30f, 0.50f, 0.075f, YELLOW),
+            new Btn(S.t(R.string.touch_high), RT, true, 0.13f, 0.30f, 0.085f, GREY),
+            new Btn(S.t(R.string.touch_lock), LT, true, 0.36f, 0.27f, 0.070f, GREY),
+            new Btn("RB", RB, true, 0.13f, 0.11f, 0.055f, GREY),
+            new Btn("LB", LB, true, 0.36f, 0.09f, 0.055f, GREY),
+            new Btn("☰", START, true, 0.62f, 0.07f, 0.045f, GREY),
+            new Btn("◫", BACK, false, 0.62f, 0.07f, 0.045f, GREY),
+            new Btn("▲", DUP, false, 0.22f, 0.11f, 0.045f, GREY),
+            new Btn("▼", DDOWN, false, 0.22f, 0.31f, 0.045f, GREY),
+            new Btn("◀", DLEFT, false, 0.12f, 0.21f, 0.045f, GREY),
+            new Btn("▶", DRIGHT, false, 0.32f, 0.21f, 0.045f, GREY)
     ));
 
     private boolean editMode;
