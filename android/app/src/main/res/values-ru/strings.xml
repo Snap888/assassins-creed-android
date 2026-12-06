@@ -15,7 +15,7 @@
     <string name="status_importing">"Импорт игровых данных …"</string>
     <string name="status_counting">"Подсчёт файлов …"</string>
     <string name="status_import_failed">"Импорт не завершён"</string>
-    <string name="import_eta">" · осталось %1$d:%2</string>d"</string>
+    <string name="import_eta">" · осталось %1$d:%2$02d"</string>
     <string name="import_progress">"%1$.2f / %2$.2f ГБ · %3$.0f МБ/с%4$s\n%5$s"</string>
     <string name="btn_play">"ИГРАТЬ"</string>
     <string name="btn_import">"ИМПОРТИРОВАТЬ ДАННЫЕ ИГРЫ"</string>
