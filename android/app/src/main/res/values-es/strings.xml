@@ -115,5 +115,5 @@
     <string name="menu_exit_game">Salir del juego</string>
     <string name="menu_exit_confirm">¿Seguro que quieres salir del juego?</string>
     <string name="set_dxt">Texturas comprimidas</string>
-    <string-array name="set_dxt_vals"><item>Automático (recomendado)</item><item>Decodificación DXT por CPU (compatibilidad)</item></string-array>
+    <string name="set_dxt_vals">Automático (recomendado)|Decodificación DXT por CPU (compatibilidad)</string>
 </resources>
