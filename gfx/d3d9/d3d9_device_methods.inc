@@ -22,7 +22,23 @@ case 27:{*argumentCount=7;IDirect3DIndexBuffer9* object5=nullptr;if(args[6])thro
 case 28:{*argumentCount=9;IDirect3DSurface9* object7=nullptr;if(args[8])throw std::runtime_error("D3D9 shared resource handles pending");HRESULT status=device->CreateRenderTarget(static_cast<UINT>(args[1]),static_cast<UINT>(args[2]),static_cast<D3DFORMAT>(args[3]),static_cast<D3DMULTISAMPLE_TYPE>(args[4]),static_cast<DWORD>(args[5]),static_cast<WINBOOL>(args[6]),args[7]?&object7:nullptr,nullptr);if(args[7])write(args[7],SUCCEEDED(status)?wrap(object7,Kind::Surface):0);return status;}
 case 29:{*argumentCount=9;IDirect3DSurface9* object7=nullptr;if(args[8])throw std::runtime_error("D3D9 shared resource handles pending");HRESULT status=device->CreateDepthStencilSurface(static_cast<UINT>(args[1]),static_cast<UINT>(args[2]),static_cast<D3DFORMAT>(args[3]),static_cast<D3DMULTISAMPLE_TYPE>(args[4]),static_cast<DWORD>(args[5]),static_cast<WINBOOL>(args[6]),args[7]?&object7:nullptr,nullptr);if(args[7])write(args[7],SUCCEEDED(status)?wrap(object7,Kind::Surface):0);return status;}
 case 30:{*argumentCount=5;return device->UpdateSurface(nativeObject<IDirect3DSurface9>(args[1]),static_cast<const RECT*>(pointer(args[2])),nativeObject<IDirect3DSurface9>(args[3]),static_cast<const POINT*>(pointer(args[4])));}
-case 31:{*argumentCount=3;return device->UpdateTexture(nativeObject<IDirect3DBaseTexture9>(args[1]),nativeObject<IDirect3DBaseTexture9>(args[2]));}
+case 31:{*argumentCount=3;
+    auto src=nativeObject<IDirect3DBaseTexture9>(args[1]);
+    auto dst=nativeObject<IDirect3DBaseTexture9>(args[2]);
+    HRESULT status=device->UpdateTexture(src,dst);
+    static std::atomic<uint32_t> updateTextureLogCount{0};
+    uint32_t n=updateTextureLogCount.fetch_add(1,std::memory_order_relaxed);
+    if(n<256){
+        D3DSURFACE_DESC sd{},dd{};HRESULT sh=D3DERR_INVALIDCALL,dh=D3DERR_INVALIDCALL;
+        if(src&&src->GetType()==D3DRTYPE_TEXTURE)sh=static_cast<IDirect3DTexture9*>(src)->GetLevelDesc(0,&sd);
+        else if(src&&src->GetType()==D3DRTYPE_CUBETEXTURE)sh=static_cast<IDirect3DCubeTexture9*>(src)->GetLevelDesc(0,&sd);
+        if(dst&&dst->GetType()==D3DRTYPE_TEXTURE)dh=static_cast<IDirect3DTexture9*>(dst)->GetLevelDesc(0,&dd);
+        else if(dst&&dst->GetType()==D3DRTYPE_CUBETEXTURE)dh=static_cast<IDirect3DCubeTexture9*>(dst)->GetLevelDesc(0,&dd);
+        NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","UpdateTexture #%u srcType=%u src=%ux%u fmt=%08x desc=%08x dstType=%u dst=%ux%u fmt=%08x desc=%08x result=%08x",
+            n,unsigned(src?src->GetType():0),sd.Width,sd.Height,unsigned(sd.Format),uint32_t(sh),
+            unsigned(dst?dst->GetType():0),dd.Width,dd.Height,unsigned(dd.Format),uint32_t(dh),uint32_t(status));
+    }
+    return status;}
 case 32:{*argumentCount=3;return device->GetRenderTargetData(nativeObject<IDirect3DSurface9>(args[1]),nativeObject<IDirect3DSurface9>(args[2]));}
 case 33:{*argumentCount=3;return device->GetFrontBufferData(static_cast<UINT>(args[1]),nativeObject<IDirect3DSurface9>(args[2]));}
 case 34:{*argumentCount=6;return device->StretchRect(nativeObject<IDirect3DSurface9>(args[1]),static_cast<const RECT*>(pointer(args[2])),nativeObject<IDirect3DSurface9>(args[3]),static_cast<const RECT*>(pointer(args[4])),static_cast<D3DTEXTUREFILTERTYPE>(args[5]));}
