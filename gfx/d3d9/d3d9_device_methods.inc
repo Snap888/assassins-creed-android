@@ -25,33 +25,40 @@ case 30:{*argumentCount=5;
     auto source=nativeObject<IDirect3DSurface9>(args[1]);
     auto destination=nativeObject<IDirect3DSurface9>(args[3]);
     auto sourceView=compressionView(args[1]),destinationView=compressionView(args[3]);
-    bool sourceDxt=bool(sourceView.texture),destinationDxt=bool(destinationView.texture);
+    D3DSURFACE_DESC sd{},dd{};HRESULT sdesc=source->GetDesc(&sd),ddesc=destination->GetDesc(&dd);
+    bool sourceDxt=bool(sourceView.texture)||(SUCCEEDED(sdesc)&&sd.Format>=D3DFMT_DXT1&&sd.Format<=D3DFMT_DXT5);
+    bool destinationDxt=bool(destinationView.texture)||(SUCCEEDED(ddesc)&&dd.Format>=D3DFMT_DXT1&&dd.Format<=D3DFMT_DXT5);
     // Fallback surfaces are physically RGBA8. UpdateSurface must operate on that
     // decoded backing; invalidate the compressed mirror afterwards so a later
     // UpdateTexture cannot copy stale/zero DXT blocks over the updated pixels.
     HRESULT status=device->UpdateSurface(source,static_cast<const RECT*>(pointer(args[2])),
                                          destination,static_cast<const POINT*>(pointer(args[4])));
-    if(SUCCEEDED(status)&&destinationDxt)
+    if(SUCCEEDED(status)&&destinationView.texture)
         destinationView.texture->invalidate(destinationView.face,destinationView.level);
-    if(sourceDxt||destinationDxt){
-        D3DSURFACE_DESC sd{},dd{};source->GetDesc(&sd);destination->GetDesc(&dd);
-        NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
-            "D3D9 UpdateSurface source=%08x fallback=%u fmt=%08x destination=%08x fallback=%u fmt=%08x status=%08x shadow=%s",
-            args[1],sourceDxt?1u:0u,unsigned(sd.Format),args[3],destinationDxt?1u:0u,unsigned(dd.Format),
-            uint32_t(status),SUCCEEDED(status)&&destinationDxt?"invalidated":"unchanged");
-    }
+    if(sourceDxt||destinationDxt)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+        "D3D9 UpdateSurface source=%08x sourceFormat=%08x destination=%08x destinationFormat=%08x status=%08x srcFallback=%u dstFallback=%u",
+        args[1],SUCCEEDED(sdesc)?unsigned(sd.Format):0u,args[3],SUCCEEDED(ddesc)?unsigned(dd.Format):0u,
+        uint32_t(status),sourceView.texture?1u:0u,destinationView.texture?1u:0u);
     return status;}
 case 31:{*argumentCount=3;
     auto source=nativeObject<IDirect3DBaseTexture9>(args[1]);
     auto destination=nativeObject<IDirect3DBaseTexture9>(args[2]);
     auto sourceView=compressionView(args[1]),destinationView=compressionView(args[2]);
-    bool sourceDxt=bool(sourceView.texture),destinationDxt=bool(destinationView.texture);
-    HRESULT status=(sourceDxt||destinationDxt)?
+    auto describe=[](IDirect3DBaseTexture9* texture,D3DSURFACE_DESC* desc)->HRESULT{
+        if(!texture||!desc)return D3DERR_INVALIDCALL;
+        if(texture->GetType()==D3DRTYPE_TEXTURE)return static_cast<IDirect3DTexture9*>(texture)->GetLevelDesc(0,desc);
+        if(texture->GetType()==D3DRTYPE_CUBETEXTURE)return static_cast<IDirect3DCubeTexture9*>(texture)->GetLevelDesc(0,desc);
+        return D3DERR_INVALIDCALL;};
+    D3DSURFACE_DESC sd{},dd{};HRESULT sdesc=describe(source,&sd),ddesc=describe(destination,&dd);
+    bool sourceDxt=bool(sourceView.texture)||(SUCCEEDED(sdesc)&&sd.Format>=D3DFMT_DXT1&&sd.Format<=D3DFMT_DXT5);
+    bool destinationDxt=bool(destinationView.texture)||(SUCCEEDED(ddesc)&&dd.Format>=D3DFMT_DXT1&&dd.Format<=D3DFMT_DXT5);
+    HRESULT status=(sourceView.texture||destinationView.texture)?
         copyCpuDxtTexture(device,source,destination,sourceView,destinationView):device->UpdateTexture(source,destination);
     if(sourceDxt||destinationDxt)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
-        "D3D9 UpdateTexture source=%08x fallback=%u destination=%08x fallback=%u status=%08x path=%s",
-        args[1],sourceDxt?1u:0u,args[2],destinationDxt?1u:0u,uint32_t(status),
-        (sourceDxt||destinationDxt)?"dxt-conversion":"native");
+        "D3D9 UpdateTexture source=%08x srcFormat=%08x srcLevels=%u srcPool=%u destination=%08x dstFormat=%08x dstLevels=%u dstPool=%u status=%08x path=%s",
+        args[1],SUCCEEDED(sdesc)?unsigned(sd.Format):0u,source->GetLevelCount(),SUCCEEDED(sdesc)?unsigned(sd.Pool):0u,
+        args[2],SUCCEEDED(ddesc)?unsigned(dd.Format):0u,destination->GetLevelCount(),SUCCEEDED(ddesc)?unsigned(dd.Pool):0u,
+        uint32_t(status),(sourceView.texture||destinationView.texture)?"dxt-conversion":"native-BC");
     return status;}
 case 32:{*argumentCount=3;return device->GetRenderTargetData(nativeObject<IDirect3DSurface9>(args[1]),nativeObject<IDirect3DSurface9>(args[2]));}
 case 33:{*argumentCount=3;return device->GetFrontBufferData(static_cast<UINT>(args[1]),nativeObject<IDirect3DSurface9>(args[2]));}
