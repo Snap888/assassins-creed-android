@@ -168,6 +168,27 @@ bool drawQuadAsTriangle(IDirect3DDevice9* device,uint32_t type,uint32_t prims,co
         if(std::fabs(f(3,k)-expect)>1e-4f*scale)return false;
     }
     if(f(0,3)!=f(1,3)||f(0,3)!=f(2,3)||f(0,3)!=f(3,3))return false;   // homogeneous w must be constant
+    float minX=std::fmin(std::fmin(f(0,0),f(1,0)),std::fmin(f(2,0),f(3,0)));
+    float maxX=std::fmax(std::fmax(f(0,0),f(1,0)),std::fmax(f(2,0),f(3,0)));
+    float minY=std::fmin(std::fmin(f(0,1),f(1,1)),std::fmin(f(2,1),f(3,1)));
+    float maxY=std::fmax(std::fmax(f(0,1),f(1,1)),std::fmax(f(2,1),f(3,1)));
+    // Only replace axis-aligned quads that cover the entire current viewport so the viewport
+    // clips the oversized triangle to the exact quad bounds. Sub-rect quads (e.g. AC1's 16:9
+    // letterbox inside a 16:10 display) would otherwise spill past the bottom/right edge with
+    // clamped UVs and a diagonal corner cutout.
+    const float epsX=std::fmax(1e-3f,(maxX-minX)*1e-3f),epsY=std::fmax(1e-3f,(maxY-minY)*1e-3f);
+    for(int i=0;i<4;++i){
+        const bool onX=(std::fabs(f(i,0)-minX)<=epsX)||(std::fabs(f(i,0)-maxX)<=epsX);
+        const bool onY=(std::fabs(f(i,1)-minY)<=epsY)||(std::fabs(f(i,1)-maxY)<=epsY);
+        if(!onX||!onY)return false;
+    }
+    D3DVIEWPORT9 vp{};
+    if(FAILED(device->GetViewport(&vp))||vp.Width<16||vp.Height<16)return false;
+    const bool fullNdc=(minX>=-1.05f&&minX<=-0.999f&&maxX>=0.999f&&maxX<=1.05f
+                      &&minY>=-1.05f&&minY<=-0.999f&&maxY>=0.999f&&maxY<=1.05f);
+    const bool fullPixel=(minX<=float(vp.X)+1.0f&&maxX>=float(vp.X+vp.Width)-1.0f
+                        &&minY<=float(vp.Y)+1.0f&&maxY>=float(vp.Y+vp.Height)-1.0f);
+    if(!fullNdc&&!fullPixel)return false;
     float tri[3][32];
     for(uint32_t k=0;k<words;++k){float a=f(0,k),b=f(1,k),c=f(2,k);tri[0][k]=a;tri[1][k]=a+2.0f*(b-a);tri[2][k]=a+2.0f*(c-a);}
     float packed[3*32];for(int i=0;i<3;++i)std::memcpy(packed+i*words,tri[i],4u*words);
@@ -418,12 +439,11 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
             if(compressedFormat(original))NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 CreateTexture %ux%u levels=%u usage=%08x format=%08x nativeFormat=%08x pool=%u status=%08x",
                 args[1],args[2],args[3],args[4],unsigned(original),unsigned(format),args[6],uint32_t(status));
             uint32_t address=SUCCEEDED(status)?wrap(texture,Kind::Texture):0;
-            if(address&&format!=original){objects.at(address).compressed.texture=std::make_shared<CompressedTexture>(original,args[1],args[2],texture->GetLevelCount(),1);NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","CPU DXT fallback texture %ux%u format=%u",args[1],args[2],original);}
+            if(address&&format!=original){objects.at(address).compressed.texture=std::make_shared<CompressedTexture>(original,args[1],args[2],texture->GetLevelCount(),1);static bool s_loggedDxt=false;if(!s_loggedDxt){s_loggedDxt=true;NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","CPU DXT fallback active (first texture %ux%u format=%u)",args[1],args[2],original);}}
             write(args[7],address);return status;}
         case 25:{*argumentCount=8;if(args[7])throw std::runtime_error("Shared cube handle pending");if(!args[6])return D3DERR_INVALIDCALL;
             auto original=static_cast<D3DFORMAT>(args[4]),format=nativeTextureFormat(device,original,args[3],D3DRTYPE_CUBETEXTURE);IDirect3DCubeTexture9* texture=nullptr;
             HRESULT status=device->CreateCubeTexture(args[1],args[2],args[3],format,static_cast<D3DPOOL>(args[5]),&texture,nullptr);
-            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 CreateCubeTexture edge=%u levels=%u usage=%08x format=%u nativeFormat=%u pool=%u status=%08x output=%08x",args[1],args[2],args[3],unsigned(original),unsigned(format),args[5],uint32_t(status),args[6]);
             uint32_t address=SUCCEEDED(status)?wrap(texture,Kind::Cube):0;
             if(address&&format!=original)objects.at(address).compressed.texture=std::make_shared<CompressedTexture>(original,args[1],args[1],texture->GetLevelCount(),6);
             write(args[6],address);return status;}
