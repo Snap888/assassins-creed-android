@@ -187,3 +187,13 @@ Evidence ledger. "Verified" means executed and observed; everything else is mark
       - Masyaf village square (105 NPCs, 1080p, `ShadowDistance=4`, 3.07 GHz Standard cap):
         **48.8–51.1 fps** (`19.4–20.3 ms`, `Present 0.1 ms`, **+57% FPS / −11.4 ms** vs 0.4.4;
         ~14.2 ms / locked 60 fps at 4.32 GHz High Performance).
+15. **Non-16:9 sub-rect quad corruption (candidate fix, device verification pending, issue #9)**:
+    - 0.5.4 restricted `drawQuadAsTriangle()` to full-viewport quads to stop the oversized triangle
+      spilling into the 16:10 bottom letterbox. On the Tab S8 Ultra (16:10) and ultrawide phones,
+      AC1's 16:9 composite and post-processing passes are therefore sub-rect quads, the single-triangle
+      workaround is skipped, and the Adreno tiled second-triangle corruption returns (grid of shifted
+      scene fragments / black tiles, visible with the Qualcomm **System** Vulkan driver, clean with Turnip).
+    - `0.5.5-lazy` keeps the single-triangle path for axis-aligned sub-rect quads but clips the oversized
+      triangle to the quad's screen-space rectangle with a temporary scissor (intersected with any game
+      scissor and restored afterwards); full-viewport quads are unchanged and `AC_UP_TRI=0` still disables
+      the workaround. Verified to compile; not yet run on a device.

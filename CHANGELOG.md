@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.5-lazy — unreleased
+- **Restored the single-triangle anti-checkerboard workaround for sub-rectangle quads (`gfx/d3d9/d3d9_bridge.cpp`)**:
+  - `0.5.4` only applied `drawQuadAsTriangle()` to quads covering the whole viewport, so the oversized triangle could not spill into the letterbox on 16:10 displays. But on every non-16:9 display (Galaxy Tab S8 Ultra 16:10, ultrawide 2.2:1 phones) AC1's 16:9 composite and post-processing quads are sub-rectangles, so the workaround was skipped and the Adreno tiled second-triangle corruption returned (issue #9).
+  - Sub-rect axis-aligned quads are now still drawn as one triangle, but the oversized triangle is clipped to the quad's screen-space rectangle with a temporary scissor (intersected with any game scissor and restored afterwards); full-viewport quads keep the existing path and `AC_UP_TRI=0` still disables the workaround. Host/device verification pending.
+
 ## 0.5.4-lazy — 2026-12-07
 - **Fixed bottom-edge vertical UV streaking and diagonal bottom-right corner cutout on 16:10 / non-16:9 displays (`gfx/d3d9/d3d9_bridge.cpp`)**:
   - `drawQuadAsTriangle()` (the single-triangle workaround for Adreno 830 checkerboard flicker) previously rewrote **every** `DrawPrimitiveUP` triangle-strip quad into an oversized triangle, assuming viewport clipping would match the quad bounds. On 16:10 displays (e.g. Galaxy Tab S8 Ultra `2960×1848`, iPlay 60 `1920×1200`), AC1 renders its 16:9 frame as a letterboxed sub-rectangle (`y = 92..1756`), so the oversized triangle spilled into the bottom letterbox bar with UV clamp-to-edge vertical streaks and a diagonal black cutout at the bottom-right corner.

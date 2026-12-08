@@ -172,10 +172,8 @@ bool drawQuadAsTriangle(IDirect3DDevice9* device,uint32_t type,uint32_t prims,co
     float maxX=std::fmax(std::fmax(f(0,0),f(1,0)),std::fmax(f(2,0),f(3,0)));
     float minY=std::fmin(std::fmin(f(0,1),f(1,1)),std::fmin(f(2,1),f(3,1)));
     float maxY=std::fmax(std::fmax(f(0,1),f(1,1)),std::fmax(f(2,1),f(3,1)));
-    // Only replace axis-aligned quads that cover the entire current viewport so the viewport
-    // clips the oversized triangle to the exact quad bounds. Sub-rect quads (e.g. AC1's 16:9
-    // letterbox inside a 16:10 display) would otherwise spill past the bottom/right edge with
-    // clamped UVs and a diagonal corner cutout.
+    // Only replace axis-aligned quads; non-axis-aligned ones cannot be clipped to their own
+    // bounds by an axis-aligned scissor, so they keep the regular two-triangle strip.
     const float epsX=std::fmax(1e-3f,(maxX-minX)*1e-3f),epsY=std::fmax(1e-3f,(maxY-minY)*1e-3f);
     for(int i=0;i<4;++i){
         const bool onX=(std::fabs(f(i,0)-minX)<=epsX)||(std::fabs(f(i,0)-maxX)<=epsX);
@@ -188,11 +186,42 @@ bool drawQuadAsTriangle(IDirect3DDevice9* device,uint32_t type,uint32_t prims,co
                       &&minY>=-1.05f&&minY<=-0.999f&&maxY>=0.999f&&maxY<=1.05f);
     const bool fullPixel=(minX<=float(vp.X)+1.0f&&maxX>=float(vp.X+vp.Width)-1.0f
                         &&minY<=float(vp.Y)+1.0f&&maxY>=float(vp.Y+vp.Height)-1.0f);
-    if(!fullNdc&&!fullPixel)return false;
     float tri[3][32];
     for(uint32_t k=0;k<words;++k){float a=f(0,k),b=f(1,k),c=f(2,k);tri[0][k]=a;tri[1][k]=a+2.0f*(b-a);tri[2][k]=a+2.0f*(c-a);}
     float packed[3*32];for(int i=0;i<3;++i)std::memcpy(packed+i*words,tri[i],4u*words);
-    return SUCCEEDED(device->DrawPrimitiveUP(D3DPT_TRIANGLELIST,1,packed,stride));
+    // Full-viewport quads are clipped to the quad by the viewport itself.
+    if(fullNdc||fullPixel)return SUCCEEDED(device->DrawPrimitiveUP(D3DPT_TRIANGLELIST,1,packed,stride));
+    // Sub-rect quads (AC1's letterboxed 16:9 frame on 16:10 / ultrawide displays, and every
+    // post-processing pass that only covers part of the target) still need the single-triangle
+    // workaround to avoid the Adreno tiled second-triangle corruption. The oversized triangle
+    // would spill past the quad, so clip it to the quad's screen rectangle with a temporary
+    // scissor instead of dropping the workaround.
+    const bool ndcSpace=std::fmax(std::fmax(std::fabs(minX),std::fabs(maxX)),std::fmax(std::fabs(minY),std::fabs(maxY)))<=1.5f;
+    float left,right,top,bottom;
+    if(ndcSpace){
+        left=float(vp.X)+(minX*0.5f+0.5f)*float(vp.Width);
+        right=float(vp.X)+(maxX*0.5f+0.5f)*float(vp.Width);
+        top=float(vp.Y)+(0.5f-maxY*0.5f)*float(vp.Height);
+        bottom=float(vp.Y)+(0.5f-minY*0.5f)*float(vp.Height);
+    }else{left=minX;right=maxX;top=minY;bottom=maxY;}
+    left=std::fmax(left,float(vp.X));right=std::fmin(right,float(vp.X+vp.Width));
+    top=std::fmax(top,float(vp.Y));bottom=std::fmin(bottom,float(vp.Y+vp.Height));
+    if(!(right>left&&bottom>top))return false;
+    RECT previous{};DWORD previousEnable=FALSE;
+    device->GetScissorRect(&previous);device->GetRenderState(D3DRS_SCISSORTESTENABLE,&previousEnable);
+    RECT scissor{LONG(std::floor(left)),LONG(std::floor(top)),LONG(std::ceil(right)),LONG(std::ceil(bottom))};
+    if(previousEnable){
+        scissor.left=std::max(scissor.left,previous.left);scissor.top=std::max(scissor.top,previous.top);
+        scissor.right=std::min(scissor.right,previous.right);scissor.bottom=std::min(scissor.bottom,previous.bottom);
+    }
+    HRESULT result=D3D_OK;
+    if(scissor.right>scissor.left&&scissor.bottom>scissor.top){
+        device->SetScissorRect(&scissor);device->SetRenderState(D3DRS_SCISSORTESTENABLE,TRUE);
+        result=device->DrawPrimitiveUP(D3DPT_TRIANGLELIST,1,packed,stride);
+        if(previousEnable)device->SetScissorRect(&previous);
+        device->SetRenderState(D3DRS_SCISSORTESTENABLE,previousEnable);
+    }
+    return SUCCEEDED(result);
 }
 // AC_FRAME_CHECK=1 (diagnostic): before every Present the back buffer is point-sampled to 48x27 on
 // the GPU and read back three frames later; logged per frame: mean luma of the lower-right and the
