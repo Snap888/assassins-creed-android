@@ -858,7 +858,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             int ua = i.getIntExtra(android.os.BatteryManager.EXTRA_CURRENT_NOW, Integer.MIN_VALUE);
             int mv = i.getIntExtra(android.os.BatteryManager.EXTRA_VOLTAGE, -1);
             if (ua == Integer.MIN_VALUE || mv <= 0) return "N/A";
-            double watts = Math.abs((double) ua) * mv / 1_000_000_000_000.0;
+            double watts = Math.abs((double) ua) * mv / 1_000_000_000.0;
             return String.format(java.util.Locale.US, "%.2f W", watts);
         } catch (Exception e) { return "N/A"; }
     }
