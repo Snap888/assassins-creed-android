@@ -203,25 +203,46 @@ void frameCheck(IDirect3DDevice9* device){
     if(!on)return;
     constexpr UINT W=48,H=27;static IDirect3DSurface9* small=nullptr;static IDirect3DSurface9* sys[4]={};static uint32_t n=0;
     static uint8_t prev[W*H];static bool havePrev=false;
+    static uint32_t errors=0;
+    auto reportFailure=[&](const char* stage,HRESULT hr){
+        if(FAILED(hr)&&errors++<16)acBridgeLog(5,"FCHK","%s failed hr=%08x frame=%u",stage,uint32_t(hr),n);
+    };
     if(!small){
-        if(FAILED(device->CreateRenderTarget(W,H,D3DFMT_X8R8G8B8,D3DMULTISAMPLE_NONE,0,FALSE,&small,nullptr))){on=0;return;}
-        for(auto& s:sys)if(FAILED(device->CreateOffscreenPlainSurface(W,H,D3DFMT_X8R8G8B8,D3DPOOL_SYSTEMMEM,&s,nullptr))){on=0;return;}
+        HRESULT hr=device->CreateRenderTarget(W,H,D3DFMT_X8R8G8B8,D3DMULTISAMPLE_NONE,0,FALSE,&small,nullptr);
+        if(FAILED(hr)){reportFailure("CreateRenderTarget",hr);on=0;return;}
+        for(auto& s:sys){
+            hr=device->CreateOffscreenPlainSurface(W,H,D3DFMT_X8R8G8B8,D3DPOOL_SYSTEMMEM,&s,nullptr);
+            if(FAILED(hr)){reportFailure("CreateOffscreenPlainSurface",hr);on=0;return;}
+        }
+        acBridgeLog(4,"FCHK","readback diagnostic initialized %ux%u X8R8G8B8",W,H);
     }
-    IDirect3DSurface9* bb=nullptr;if(FAILED(device->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&bb)))return;
-    device->StretchRect(bb,nullptr,small,nullptr,D3DTEXF_POINT);bb->Release();
-    device->GetRenderTargetData(small,sys[n%4]);
+    IDirect3DSurface9* bb=nullptr;
+    HRESULT hr=device->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&bb);
+    if(FAILED(hr)||!bb){reportFailure("GetBackBuffer",hr);return;}
+    D3DSURFACE_DESC desc{};hr=bb->GetDesc(&desc);
+    if(SUCCEEDED(hr)&&n==0)acBridgeLog(4,"FCHK","backbuffer %ux%u format=%08x pool=%u",desc.Width,desc.Height,uint32_t(desc.Format),uint32_t(desc.Pool));
+    else reportFailure("BackBuffer GetDesc",hr);
+    hr=device->StretchRect(bb,nullptr,small,nullptr,D3DTEXF_POINT);
+    bb->Release();
+    if(FAILED(hr)){reportFailure("StretchRect(backbuffer->48x27)",hr);++n;return;}
+    hr=device->GetRenderTargetData(small,sys[n%4]);
+    if(FAILED(hr)){reportFailure("GetRenderTargetData(48x27)",hr);++n;return;}
     if(n>=3){
         IDirect3DSurface9* s=sys[(n-3)%4];D3DLOCKED_RECT lr{};
-        if(SUCCEEDED(s->LockRect(&lr,nullptr,D3DLOCK_READONLY))){
-            uint8_t cur[W*H];uint32_t sum[2]={},cnt[2]={},dif[2]={};
+        hr=s->LockRect(&lr,nullptr,D3DLOCK_READONLY);
+        if(SUCCEEDED(hr)){
+            uint8_t cur[W*H];uint32_t sum[4]={},cnt[4]={},dif[4]={};
             for(UINT y=0;y<H;++y)for(UINT x=0;x<W;++x){
                 uint32_t px;std::memcpy(&px,static_cast<const uint8_t*>(lr.pBits)+y*lr.Pitch+4*x,4);
                 uint8_t l=uint8_t(((px>>16&255)*2+(px>>8&255)*5+(px&255))/8);cur[y*W+x]=l;
-                int t=x*H+y*W>W*H?0:1;sum[t]+=l;cnt[t]++;if(havePrev)dif[t]+=uint32_t(std::abs(int(l)-int(prev[y*W+x])));
+                unsigned q=(x>=W/2?1u:0u)+(y>=H/2?2u:0u);sum[q]+=l;cnt[q]++;
+                if(havePrev)dif[q]+=uint32_t(std::abs(int(l)-int(prev[y*W+x])));
             }
             s->UnlockRect();std::memcpy(prev,cur,sizeof prev);havePrev=true;
-            acBridgeLog(4,"FCHK","%u %u %u %u %u",n-3,sum[0]/cnt[0],sum[1]/cnt[1],dif[0]*10/cnt[0],dif[1]*10/cnt[1]);
-        }
+            acBridgeLog(4,"FCHK","frame=%u luma TL=%u TR=%u BL=%u BR=%u delta=%u/%u/%u/%u",n-3,
+                sum[0]/cnt[0],sum[1]/cnt[1],sum[2]/cnt[2],sum[3]/cnt[3],
+                dif[0]*10/cnt[0],dif[1]*10/cnt[1],dif[2]*10/cnt[2],dif[3]*10/cnt[3]);
+        } else reportFailure("Readback LockRect",hr);
     }
     ++n;
 }
