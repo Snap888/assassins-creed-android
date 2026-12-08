@@ -699,14 +699,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private static final String[] HUD_KEYS = {
             "hud_fps", "hud_driver", "hud_renderer", "hud_gpu_temp", "hud_cpu_temp",
-            "hud_battery_temp", "hud_cpu_load", "hud_gpu_load", "hud_battery_level", "hud_battery_load"
+            "hud_battery_temp", "hud_cpu_load", "hud_gpu_load", "hud_battery_level", "hud_battery_load", "hud_ram"
     };
     private static final int[] HUD_LABELS = {
             R.string.hud_fps, R.string.hud_driver, R.string.hud_renderer, R.string.hud_gpu_temp,
             R.string.hud_cpu_temp, R.string.hud_battery_temp, R.string.hud_cpu_load,
-            R.string.hud_gpu_load, R.string.hud_battery_level, R.string.hud_battery_load
+            R.string.hud_gpu_load, R.string.hud_battery_level, R.string.hud_battery_load, R.string.hud_ram
     };
-    private boolean hudEnabled(int i) { return prefs.getBoolean(HUD_KEYS[i], i == 0); }
+    private boolean hudEnabled(int i) { return prefs.getBoolean(HUD_KEYS[i], i == 0 || i == 9 || i == 10); }
 
     private void showOverlaySettings() {
         new android.app.AlertDialog.Builder(this).setTitle(S.t(R.string.overlay_settings))
@@ -813,6 +813,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (hudEnabled(7)) appendHud(out, S.f(R.string.hud_load_value, "GPU", gpuLoad()));
         if (hudEnabled(8)) appendHud(out, S.f(R.string.hud_battery_value, batteryLevel()));
         if (hudEnabled(9)) appendHud(out, S.f(R.string.hud_current_value, batteryCurrent()));
+        if (hudEnabled(10)) appendHud(out, S.f(R.string.hud_ram_value, ramUsage()));
         hudView.setText(out.toString()); hudView.setVisibility(out.length() == 0 ? View.GONE : View.VISIBLE);
     }
     private void appendHud(StringBuilder out, String line) { if (out.length() > 0) out.append('\n'); out.append(line); }
@@ -854,8 +855,23 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         try {
             Intent i = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             if (i == null) return "N/A";
-            int ua = i.getIntExtra("current_now", Integer.MIN_VALUE);
-            return ua == Integer.MIN_VALUE ? "N/A" : String.format(java.util.Locale.US, "%+.0f mA", ua / 1000f);
+            int ua = i.getIntExtra(android.os.BatteryManager.EXTRA_CURRENT_NOW, Integer.MIN_VALUE);
+            int mv = i.getIntExtra(android.os.BatteryManager.EXTRA_VOLTAGE, -1);
+            if (ua == Integer.MIN_VALUE || mv <= 0) return "N/A";
+            double watts = Math.abs((double) ua) * mv / 1_000_000_000_000.0;
+            return String.format(java.util.Locale.US, "%.2f W", watts);
+        } catch (Exception e) { return "N/A"; }
+    }
+    private String ramUsage() {
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (am == null) return "N/A";
+            android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+            am.getMemoryInfo(mi);
+            long total = mi.totalMem, used = total - mi.availMem;
+            if (total <= 0 || used < 0) return "N/A";
+            return String.format(java.util.Locale.US, "%.1f / %.1f GB (%.0f%%)",
+                    used / 1073741824.0, total / 1073741824.0, used * 100.0 / total);
         } catch (Exception e) { return "N/A"; }
     }
     private String batteryLevel() {
