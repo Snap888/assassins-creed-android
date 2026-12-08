@@ -102,6 +102,8 @@
     <string name="analog_camera_deadzone">Zona morta telecamera (%)</string>
     <string name="hud_battery_load">Corrente / carico batteria</string>
     <string name="hud_current_value">Corrente batteria: %1$s</string>
+    <string name="hud_ram">Utilizzo RAM</string>
+    <string name="hud_ram_value">RAM: %1$s</string>
     <string name="analog_movement_mode">Modalità movimento</string>
     <string name="analog_camera_mode">Modalità telecamera</string>
     <string name="analog_mode_stick">Stick sinistro virtuale</string>
