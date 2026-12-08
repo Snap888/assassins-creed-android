@@ -36,7 +36,7 @@ for slot, (result, name, ordinary, parameters) in enumerate(methods):
     if(args[5])write(args[5],address);
     return status;
 }""")
-        output.append("\\n")
+        output.append("\n")
         continue
     parameters = re.sub(r"\s+", " ", parameters).strip()
     parameters = parameters.removeprefix("THIS_").strip() if parameters != "THIS" else ""
