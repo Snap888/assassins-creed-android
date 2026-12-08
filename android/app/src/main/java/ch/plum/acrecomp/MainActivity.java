@@ -788,13 +788,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private void showGpuAccessSettings() {
         boolean enabled = prefs.getBoolean("gpu_shizuku_enabled", false);
-        final boolean running;
-        final boolean granted;
+        boolean serviceRunning = false;
+        boolean permissionGranted = false;
         try {
-            running = Shizuku.pingBinder();
-            granted = running && !Shizuku.isPreV11()
+            serviceRunning = Shizuku.pingBinder();
+            permissionGranted = serviceRunning && !Shizuku.isPreV11()
                     && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
-        } catch (Exception e) { running = false; granted = false; }
+        } catch (Exception e) { Log.w(TAG, "Shizuku status", e); }
+        final boolean running = serviceRunning;
+        final boolean granted = permissionGranted;
         String state = !running
                 ? "Shizuku не запущен или не установлен. Установи Shizuku, запусти службу через Wireless debugging и повтори."
                 : (granted ? "Доступ Shizuku разрешён. GPU-датчик будет читаться отдельным shell/root-процессом."
