@@ -109,6 +109,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private float cpuEma = -1f;
     private static final int GPU_PERCENT = 0, GPU_BUSY_TOTAL = 1;
     private boolean gpuProbed;
+    private long gpuLastProbeMs;
     private File gpuUsageFile;
     private int gpuUsageKind;
     private long gpuBusyPrev = -1, gpuTotalPrev = -1;
@@ -1093,15 +1094,19 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     /* ---------------- GPU (cross-vendor discovery) ---------------- */
 
+    private static final long GPU_REPROBE_INTERVAL_MS = 5000;
     private static final String[] GPU_STATIC_PATHS = {
+            // Qualcomm KGSL (Adreno)
             "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage",
             "/sys/class/kgsl/kgsl-3d0/busy_percent",
+            "/sys/class/kgsl/kgsl-3d0/gpubusy",
             "/sys/class/kgsl/kgsl-3d0/devfreq/gpu_load",
             "/sys/devices/platform/kgsl-3d0.0/gpu_busy_percentage",
+            // Mali / MediaTek
             "/sys/class/misc/mali0/device/utilisation",
             "/sys/class/misc/mali0/device/utilization",
-            "/sys/class/misc/mali0/device/gpuinfo",
             "/sys/devices/platform/mali/utilization",
+            // Other common vendor interfaces
             "/sys/kernel/gpu/gpu_busy",
             "/sys/devices/platform/gpusysfs/gpu_busy",
             "/sys/class/misc/pvrsrvkm/device/utilisation",
@@ -1110,53 +1115,104 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             "/sys/class/drm/card0/device/gpu_busy_percent",
             "/sys/class/devfreq/gpu/load",
             "/sys/kernel/ged/hal/gpu_utilization",
-            "/sys/module/ged/parameters/gpu_loading",
-            "/sys/class/kgsl/kgsl-3d0/gpubusy"
+            "/sys/module/ged/parameters/gpu_loading"
     };
     private static final String[] GPU_USAGE_FILES = {
-            "gpu_busy_percentage", "gpu_busy_percent", "gpu_load", "utilisation",
-            "utilization", "load", "gpu_busy", "gpuinfo"
+            "gpu_busy_percentage", "busy_percent", "gpu_busy_percent",
+            "gpu_load", "utilisation", "utilization", "load", "gpu_busy", "gpubusy"
     };
 
     private String gpuLoad() {
-        if (!gpuProbed) probeGpuUsage();
+        long now = SystemClock.elapsedRealtime();
+        if (gpuUsageFile == null && (!gpuProbed || now - gpuLastProbeMs >= GPU_REPROBE_INTERVAL_MS))
+            probeGpuUsage();
         int v = readGpuUsage();
         if (v < 0) return "N/A";
         gpuEma = gpuEma < 0 ? v : 0.55f * gpuEma + 0.45f * v;
         return String.format(java.util.Locale.US, "%.0f%%", gpuEma);
     }
+
     private void probeGpuUsage() {
         gpuProbed = true;
+        gpuLastProbeMs = SystemClock.elapsedRealtime();
+        gpuUsageFile = null;
+        gpuBusyPrev = -1;
+        gpuTotalPrev = -1;
+
         for (String path : GPU_STATIC_PATHS) if (acceptGpuNode(new File(path))) return;
-        for (String dir : new String[] { "/sys/class/devfreq", "/sys/devices/virtual/devfreq" }) {
-            File[] nodes = new File(dir).listFiles();
+
+        // Sysfs class entries are commonly symlinks, and vendor kernels do not use
+        // consistent KGSL/Mali device names. Probe class nodes instead of assuming
+        // the GPU is always exposed as /sys/class/devfreq/gpu.
+        for (String root : new String[] { "/sys/class/kgsl", "/sys/class/devfreq",
+                "/sys/devices/virtual/devfreq", "/sys/class/misc" }) {
+            File[] nodes = new File(root).listFiles();
             if (nodes == null) continue;
-            for (File n : nodes) {
-                if (!isGpuDeviceName(n.getName().toLowerCase(java.util.Locale.ROOT))) continue;
-                for (String f : GPU_USAGE_FILES) if (acceptGpuNode(new File(n, f))) return;
+            for (File node : nodes) {
+                String name = node.getName().toLowerCase(java.util.Locale.ROOT);
+                if (!isGpuDeviceName(name) && !root.endsWith("/kgsl")) continue;
+                if (probeGpuUsageInDirectory(node)) return;
+                File device = new File(node, "device");
+                if (probeGpuUsageInDirectory(device)) return;
             }
         }
-        File[] plat = new File("/sys/devices/platform").listFiles();
-        if (plat != null) for (File d : plat) {
-            if (!isGpuDeviceName(d.getName().toLowerCase(java.util.Locale.ROOT))) continue;
-            for (String f : GPU_USAGE_FILES) if (acceptGpuNode(new File(d, f))) return;
+
+        // Qualcomm and MediaTek frequently expose the real device below
+        // /sys/devices/platform/soc/<controller>, not at the legacy class path.
+        File[] platform = new File("/sys/devices/platform").listFiles();
+        if (platform != null) {
+            for (File node : platform) {
+                String name = node.getName().toLowerCase(java.util.Locale.ROOT);
+                if (isGpuDeviceName(name) && probeGpuUsageInDirectory(node)) return;
+                if (name.equals("soc")) {
+                    File[] devices = node.listFiles();
+                    if (devices == null) continue;
+                    for (File device : devices) {
+                        String deviceName = device.getName().toLowerCase(java.util.Locale.ROOT);
+                        if (isGpuDeviceName(deviceName) && probeGpuUsageInDirectory(device)) return;
+                    }
+                }
+            }
         }
     }
+
+    private boolean probeGpuUsageInDirectory(File dir) {
+        for (String name : GPU_USAGE_FILES)
+            if (acceptGpuNode(new File(dir, name))) return true;
+        return false;
+    }
+
     private boolean acceptGpuNode(File f) {
-        if (!f.isFile() || !f.canRead()) return false;
+        if (!f.isFile()) return false;
         String raw = readSmall(f).trim();
         if (raw.isEmpty()) return false;
-        boolean digits = false;
-        for (int i = 0; i < raw.length(); i++) if (Character.isDigit(raw.charAt(i))) { digits = true; break; }
-        if (!digits) return false;
+        if (f.getName().equals("gpubusy")) {
+            String[] parts = raw.split("\\s+");
+            if (parts.length < 2) return false;
+            try {
+                Long.parseLong(parts[0]);
+                Long.parseLong(parts[1]);
+            } catch (NumberFormatException e) { return false; }
+            gpuUsageKind = GPU_BUSY_TOTAL;
+        } else {
+            // Do not mistake gpuinfo/model strings (for example "Mali-G710")
+            // or arbitrary sysfs text for a utilization percentage.
+            float parsed = parsePercentSmart(raw);
+            if (parsed < 0 || parsed > 100) return false;
+            gpuUsageKind = GPU_PERCENT;
+        }
         gpuUsageFile = f;
-        gpuUsageKind = f.getName().equals("gpubusy") ? GPU_BUSY_TOTAL : GPU_PERCENT;
         return true;
     }
+
     private int readGpuUsage() {
         if (gpuUsageFile == null) return -1;
         String raw = readSmall(gpuUsageFile).trim();
-        if (raw.isEmpty()) { gpuProbed = false; gpuUsageFile = null; return -1; }
+        if (raw.isEmpty()) {
+            gpuUsageFile = null;
+            gpuProbed = false;
+            return -1;
+        }
         if (gpuUsageKind == GPU_BUSY_TOTAL) {
             String[] p = raw.split("\\s+");
             if (p.length < 2) return -1;
@@ -1167,11 +1223,18 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     long db = busy - gpuBusyPrev, dt = total - gpuTotalPrev;
                     if (dt > 0 && db >= 0 && db <= dt) out = clampPct(100f * db / dt);
                 }
-                gpuBusyPrev = busy; gpuTotalPrev = total;
+                gpuBusyPrev = busy;
+                gpuTotalPrev = total;
                 return out;
             } catch (NumberFormatException e) { return -1; }
         }
-        return parsePercentSmart(raw);
+        int value = parsePercentSmart(raw);
+        if (value < 0 || value > 100) {
+            gpuUsageFile = null;
+            gpuProbed = false;
+            return -1;
+        }
+        return value;
     }
     private static boolean isGpuDeviceName(String name) {
         return name.contains("gpu") || name.contains("kgsl") || name.contains("mali")
