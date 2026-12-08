@@ -706,7 +706,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             R.string.hud_cpu_temp, R.string.hud_battery_temp, R.string.hud_cpu_load,
             R.string.hud_gpu_load, R.string.hud_battery_level, R.string.hud_battery_load, R.string.hud_ram
     };
-    private boolean hudEnabled(int i) { return prefs.getBoolean(HUD_KEYS[i], i == 0 || i == 9 || i == 10); }
+    private boolean hudEnabled(int i) { return prefs.getBoolean(HUD_KEYS[i], i == 0 || i == 6 || i == 7 || i == 9 || i == 10); }
 
     private void showOverlaySettings() {
         new android.app.AlertDialog.Builder(this).setTitle(S.t(R.string.overlay_settings))
