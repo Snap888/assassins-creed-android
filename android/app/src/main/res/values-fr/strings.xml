@@ -102,6 +102,8 @@
     <string name="analog_camera_deadzone">Zone morte de la caméra (%)</string>
     <string name="hud_battery_load">Courant / charge de la batterie</string>
     <string name="hud_current_value">Courant batterie : %1$s</string>
+    <string name="hud_ram">Utilisation de la RAM</string>
+    <string name="hud_ram_value">RAM : %1$s</string>
     <string name="analog_movement_mode">Mode de déplacement</string>
     <string name="analog_camera_mode">Mode de caméra</string>
     <string name="analog_mode_stick">Stick gauche virtuel</string>
