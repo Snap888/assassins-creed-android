@@ -2,6 +2,8 @@ package ch.plum.acrecomp;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ComponentName;
+import android.content.ServiceConnection;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -10,6 +12,8 @@ import android.provider.OpenableColumns;
 import android.view.Gravity;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.os.IBinder;
+import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -34,6 +38,11 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
+import rikka.shizuku.Shizuku;
 
 /**
  * Host activity for the statically recompiled AssassinsCreed_Dx9.exe.
@@ -116,9 +125,44 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private long energyPrevNWh = -1, energyPrevMs;
     private float powerEma = -1f;
     private static MainActivity current;
+    private static final int SHIZUKU_GPU_PERMISSION_REQUEST = 7403;
+    private volatile IShizukuGpuService shizukuGpuService;
+    private volatile int shizukuGpuValue = -1;
+    private final ScheduledExecutorService gpuMetricsExecutor = Executors.newSingleThreadScheduledExecutor();
+    private Shizuku.UserServiceArgs shizukuGpuArgs;
+    private boolean shizukuGpuBound;
+    private final Shizuku.OnRequestPermissionResultListener shizukuPermissionListener = (requestCode, grantResult) -> {
+        if (requestCode != SHIZUKU_GPU_PERMISSION_REQUEST) return;
+        if (grantResult == PackageManager.PERMISSION_GRANTED) {
+            prefs.edit().putBoolean("gpu_shizuku_enabled", true).apply();
+            bindShizukuGpuService();
+        } else {
+            android.widget.Toast.makeText(this, "Shizuku permission denied; GPU remains N/A", android.widget.Toast.LENGTH_LONG).show();
+        }
+    };
+    private final ServiceConnection shizukuGpuConnection = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName name, IBinder service) {
+            shizukuGpuService = IShizukuGpuService.Stub.asInterface(service);
+            shizukuGpuBound = true;
+            if (gpuMetricsExecutor.isShutdown()) return;
+            gpuMetricsExecutor.scheduleWithFixedDelay(() -> {
+                IShizukuGpuService remote = shizukuGpuService;
+                if (remote == null) return;
+                try { shizukuGpuValue = remote.readGpuUtilization(); }
+                catch (Exception e) { Log.w(TAG, "Shizuku GPU read", e); shizukuGpuValue = -1; }
+            }, 0, 1500, TimeUnit.MILLISECONDS);
+        }
+        @Override public void onServiceDisconnected(ComponentName name) {
+            shizukuGpuService = null;
+            shizukuGpuBound = false;
+            shizukuGpuArgs = null;
+            shizukuGpuValue = -1;
+        }
+    };
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Shizuku.addRequestPermissionResultListener(shizukuPermissionListener);
         prefs = getSharedPreferences("launcher", MODE_PRIVATE);
         S.apply(this, Launcher.get(prefs, "lang"));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -485,6 +529,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         super.onResume();
         resumed = true;
         immersive();
+        if (prefs != null && prefs.getBoolean("gpu_shizuku_enabled", false) && shizukuGpuArgs == null)
+            ui.postDelayed(this::bindShizukuGpuService, 500);
         if (started && surfaceReady) nativePause(false);
     }
 
@@ -721,10 +767,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void showOverlaySettings() {
         new android.app.AlertDialog.Builder(this).setTitle(S.t(R.string.overlay_settings))
                 .setItems(new String[] { S.t(R.string.overlay_editor), S.t(R.string.overlay_hud),
-                        S.t(R.string.overlay_analog), S.t(R.string.menu_exit_game) }, (d, which) -> {
+                        S.t(R.string.overlay_analog), "GPU через Shizuku / Shizuku GPU access",
+                        S.t(R.string.menu_exit_game) }, (d, which) -> {
                     if (which == 0) showTouchEditor();
                     else if (which == 1) showHudSettings();
                     else if (which == 2) showAnalogSettings();
+                    else if (which == 3) showGpuAccessSettings();
                     else confirmExitGame();
                 }).show();
     }
@@ -736,6 +784,77 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     try { nativePause(true); } catch (Exception ignored) { }
                     finishAndRemoveTask(); android.os.Process.killProcess(android.os.Process.myPid());
                 }).show();
+    }
+
+    private void showGpuAccessSettings() {
+        boolean enabled = prefs.getBoolean("gpu_shizuku_enabled", false);
+        boolean running;
+        boolean granted = false;
+        try {
+            running = Shizuku.pingBinder();
+            if (running && !Shizuku.isPreV11())
+                granted = Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
+        } catch (Exception e) { running = false; }
+        String state = !running
+                ? "Shizuku не запущен или не установлен. Установи Shizuku, запусти службу через Wireless debugging и повтори."
+                : (granted ? "Доступ Shizuku разрешён. GPU-датчик будет читаться отдельным shell/root-процессом."
+                : "Shizuku запущен, но разрешение для AC Recomp ещё не выдано.");
+        new android.app.AlertDialog.Builder(this).setTitle("GPU utilization · Shizuku")
+                .setMessage(state + "\n\nВключено: " + (enabled ? "да" : "нет")
+                        + "\nОбычные HUD CPU/RAM/батареи работают независимо.")
+                .setPositiveButton(granted ? "Подключить" : "Запросить доступ", (d, w) -> {
+                    if (!running) {
+                        android.widget.Toast.makeText(this, "Сначала запусти Shizuku", android.widget.Toast.LENGTH_LONG).show();
+                    } else if (granted) {
+                        prefs.edit().putBoolean("gpu_shizuku_enabled", true).apply();
+                        bindShizukuGpuService();
+                    } else {
+                        try {
+                            if (Shizuku.isPreV11()) {
+                                android.widget.Toast.makeText(this, "Требуется Shizuku API v11 или новее", android.widget.Toast.LENGTH_LONG).show();
+                            } else Shizuku.requestPermission(SHIZUKU_GPU_PERMISSION_REQUEST);
+                        } catch (Exception e) {
+                            Log.w(TAG, "Shizuku permission request", e);
+                            android.widget.Toast.makeText(this, "Не удалось запросить Shizuku: " + e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+                        }
+                    }
+                })
+                .setNegativeButton(enabled ? "Отключить" : S.t(R.string.btn_cancel), (d, w) -> {
+                    prefs.edit().putBoolean("gpu_shizuku_enabled", false).apply();
+                    shizukuGpuValue = -1;
+                    unbindShizukuGpuService();
+                    updateHudMetrics();
+                })
+                .setNeutralButton("Закрыть", null).show();
+    }
+
+    private void bindShizukuGpuService() {
+        try {
+            if (!Shizuku.pingBinder() || Shizuku.isPreV11()
+                    || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) return;
+            if (shizukuGpuBound || shizukuGpuArgs != null) return;
+            shizukuGpuArgs = new Shizuku.UserServiceArgs(
+                    new ComponentName(getPackageName(), ShizukuGpuService.class.getName()))
+                    .processNameSuffix("gpu")
+                    .daemon(false)
+                    .tag("ac-recomp-gpu-metrics")
+                    .version(1);
+            Shizuku.bindUserService(shizukuGpuArgs, shizukuGpuConnection);
+        } catch (Exception e) {
+            shizukuGpuArgs = null;
+            Log.w(TAG, "bind Shizuku GPU service", e);
+            android.widget.Toast.makeText(this, "Shizuku GPU service: " + e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void unbindShizukuGpuService() {
+        if (shizukuGpuArgs == null) return;
+        try {
+            if (Shizuku.pingBinder()) Shizuku.unbindUserService(shizukuGpuArgs, shizukuGpuConnection, true);
+        } catch (Exception e) { Log.w(TAG, "unbind Shizuku GPU service", e); }
+        shizukuGpuArgs = null;
+        shizukuGpuBound = false;
+        shizukuGpuService = null;
     }
 
     private void showHudSettings() {
@@ -1126,6 +1245,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (gpuUsageFile == null && (!gpuProbed || now - gpuLastProbeMs >= GPU_REPROBE_INTERVAL_MS))
             probeGpuUsage();
         int v = readGpuUsage();
+        if (v < 0) v = shizukuGpuValue;
         if (v < 0) return "N/A";
         gpuEma = gpuEma < 0 ? v : 0.55f * gpuEma + 0.45f * v;
         return String.format(java.util.Locale.US, "%.0f%%", gpuEma);
@@ -1571,5 +1691,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             return true;
         }
         return super.dispatchGenericMotionEvent(e);
+    }
+    @Override protected void onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener);
+        unbindShizukuGpuService();
+        gpuMetricsExecutor.shutdownNow();
+        super.onDestroy();
     }
 }
