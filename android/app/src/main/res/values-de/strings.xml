@@ -102,6 +102,8 @@
     <string name="analog_camera_deadzone">Kamera-Totzone (%)</string>
     <string name="hud_battery_load">Akku-Strom / Last</string>
     <string name="hud_current_value">Akkustrom: %1$s</string>
+    <string name="hud_ram">RAM-Auslastung</string>
+    <string name="hud_ram_value">RAM: %1$s</string>
     <string name="analog_movement_mode">Bewegungssteuerung</string>
     <string name="analog_camera_mode">Kamerasteuerung</string>
     <string name="analog_mode_stick">Virtueller linker Stick</string>
