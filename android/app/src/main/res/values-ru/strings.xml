@@ -102,8 +102,8 @@
     <string name="analog_stick_deadzone">Мёртвая зона левого стика (%)</string>
     <string name="analog_camera_sensitivity">Чувствительность камеры</string>
     <string name="analog_camera_deadzone">Мёртвая зона камеры (%)</string>
-    <string name="hud_battery_load">Ток / нагрузка батареи</string>
-    <string name="hud_current_value">Ток батареи: %1$s</string>
+    <string name="hud_battery_load">Расход батареи (Вт)</string>
+    <string name="hud_current_value">Мощность АКБ: %1$s</string>
     <string name="hud_ram">Использование RAM</string>
     <string name="hud_ram_value">RAM: %1$s</string>
     <string name="analog_movement_mode">Режим движения</string>
