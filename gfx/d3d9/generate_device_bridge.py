@@ -18,6 +18,26 @@ for slot, (result, name, ordinary, parameters) in enumerate(methods):
     result = result or "HRESULT"
     if slot in (0, 1, 2, 9, 13, 16, 23, 25):
         continue
+    if slot == 36:
+        output.append("""case 36:{
+    *argumentCount=7;
+    if(args[6])throw std::runtime_error("D3D9 shared resource handles pending");
+    auto original=static_cast<D3DFORMAT>(args[3]);
+    auto format=nativeTextureFormat(device,original,0,D3DRTYPE_SURFACE);
+    IDirect3DSurface9* surface=nullptr;
+    HRESULT status=device->CreateOffscreenPlainSurface(static_cast<UINT>(args[1]),static_cast<UINT>(args[2]),format,
+        static_cast<D3DPOOL>(args[4]),args[5]?&surface:nullptr,nullptr);
+    uint32_t address=SUCCEEDED(status)&&surface?wrap(surface,Kind::Surface):0;
+    if(address&&format!=original){
+        objects.at(address).compressed.texture=std::make_shared<CompressedTexture>(original,args[1],args[2],1,1);
+        NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","CPU DXT fallback surface active %ux%u format=%08x nativeFormat=%08x pool=%u",
+            args[1],args[2],unsigned(original),unsigned(format),args[4]);
+    }
+    if(args[5])write(args[5],address);
+    return status;
+}""")
+        output.append("\n")
+        continue
     parameters = re.sub(r"\s+", " ", parameters).strip()
     parameters = parameters.removeprefix("THIS_").strip() if parameters != "THIS" else ""
     parameters = parameters.split(",") if parameters else []

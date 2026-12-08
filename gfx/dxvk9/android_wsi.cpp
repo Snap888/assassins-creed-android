@@ -2,6 +2,7 @@
 #include "android_resolution.h"
 #ifdef __ANDROID__
 #include <android/native_window.h>
+#include <android/log.h>
 #else
 #define VK_USE_PLATFORM_XLIB_KHR
 #include <X11/Xlib.h>
@@ -43,9 +44,13 @@ extern "C" PFN_vkGetInstanceProcAddr dxvkAndroidGetInstanceProcAddr(){
 }
 extern "C" void dxvkAndroidSetRenderSize(uint32_t width,uint32_t height){std::lock_guard<std::mutex> guard(windowMutex);renderWidth=width;renderHeight=height;
 #ifdef __ANDROID__
+    __android_log_print(ANDROID_LOG_INFO,"AC-Wsi","render size requested=%ux%u screen=%ux%u buffer=%ux%u",width,height,screenWidth,screenHeight,bufferWidth,bufferHeight);
     // Same as dxvkAndroidSetWindow when the window came first.
-    if(currentWindow&&!bufferWidth&&width&&height&&width<screenWidth&&height<screenHeight&&
-       ANativeWindow_setBuffersGeometry(currentWindow,width,height,0)==0){bufferWidth=width;bufferHeight=height;}
+    if(currentWindow&&!bufferWidth&&width&&height&&(width!=screenWidth||height!=screenHeight)){
+        int rc=ANativeWindow_setBuffersGeometry(currentWindow,width,height,0);
+        if(rc==0){bufferWidth=width;bufferHeight=height;}
+        __android_log_print(ANDROID_LOG_INFO,"AC-Wsi","setBuffersGeometry render=%ux%u rc=%d actual=%ux%u",width,height,rc,ANativeWindow_getWidth(currentWindow),ANativeWindow_getHeight(currentWindow));
+    }
 #endif
 }
 extern "C" HWND dxvkAndroidGetWindowHandle(){std::lock_guard<std::mutex> guard(windowMutex);return currentHandle;}
@@ -61,8 +66,14 @@ extern "C" void dxvkAndroidSetWindow(ANativeWindow* window){
     // Below native resolution, present at the render size and let the Android
     // compositor scale the surface: the swap chain blit no longer writes a
     // full-screen image every frame (Adreno 610: 2.5 MB per frame at 2340x1080).
-    if(window&&renderWidth&&renderHeight&&renderWidth<screenWidth&&renderHeight<screenHeight&&
-       ANativeWindow_setBuffersGeometry(window,renderWidth,renderHeight,0)==0){bufferWidth=renderWidth;bufferHeight=renderHeight;}
+    if(window&&renderWidth&&renderHeight&&(renderWidth!=screenWidth||renderHeight!=screenHeight)){
+        int rc=ANativeWindow_setBuffersGeometry(window,renderWidth,renderHeight,0);
+        if(rc==0){bufferWidth=renderWidth;bufferHeight=renderHeight;}
+        __android_log_print(ANDROID_LOG_INFO,"AC-Wsi","new surface screen=%ux%u render=%ux%u geometry rc=%d buffer=%ux%u actual=%ux%u",
+            screenWidth,screenHeight,renderWidth,renderHeight,rc,bufferWidth,bufferHeight,ANativeWindow_getWidth(window),ANativeWindow_getHeight(window));
+    } else if(window) {
+        __android_log_print(ANDROID_LOG_INFO,"AC-Wsi","new surface screen=%ux%u render=%ux%u using native buffer",screenWidth,screenHeight,renderWidth,renderHeight);
+    }
     currentHandle=window?reinterpret_cast<HWND>(++windowGeneration):nullptr;
 #else
     currentHandle=window;
@@ -128,7 +139,12 @@ bool getDisplayMode(HMONITOR handle,uint32_t index,WsiMode* mode){
 void getWindowSize(HWND window,uint32_t* width,uint32_t* height){std::lock_guard<std::mutex> guard(windowMutex);bool valid=currentWindow&&window==currentHandle;if(width)*width=valid?(bufferWidth?bufferWidth:screenWidth):0;if(height)*height=valid?(bufferHeight?bufferHeight:screenHeight):0;}
 void resizeWindow(HWND window,DxvkWindowState*,uint32_t width,uint32_t height){std::lock_guard<std::mutex> guard(windowMutex);
 #ifdef __ANDROID__
-if(currentWindow&&window==currentHandle&&ANativeWindow_setBuffersGeometry(currentWindow,width,height,0)==0){bufferWidth=width;bufferHeight=height;}
+if(currentWindow&&window==currentHandle){
+    int rc=ANativeWindow_setBuffersGeometry(currentWindow,width,height,0);
+    if(rc==0){bufferWidth=width;bufferHeight=height;}
+    __android_log_print(ANDROID_LOG_INFO,"AC-Wsi","resizeWindow requested=%ux%u rc=%d tracked=%ux%u actual=%ux%u screen=%ux%u",
+        width,height,rc,bufferWidth,bufferHeight,ANativeWindow_getWidth(currentWindow),ANativeWindow_getHeight(currentWindow),screenWidth,screenHeight);
+}
 #else
 (void)window;(void)width;(void)height;
 #endif

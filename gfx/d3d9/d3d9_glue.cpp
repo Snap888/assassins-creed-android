@@ -159,7 +159,7 @@ static std::string fourcc(uint32_t f) {
     else snprintf(b, sizeof b, "%u", f);
     return b;
 }
-struct FrameTrace { uint32_t draws, clears, qok, qwait, qsum, rtdata, stretch, locks; std::string lockinfo; };
+struct FrameTrace { uint32_t draws, clears, qok, qwait, qsum, rtdata, stretch, locks, textureBinds, nullTextures, updateTextures, updateSurfaces, drawErrors; std::string lockinfo; };
 static FrameTrace g_ft;
 static void trace_after(uint32_t kind, uint32_t method, const uint32_t* a, uint32_t result) {
     static std::mutex mu; std::lock_guard<std::mutex> lk(mu);
@@ -181,7 +181,49 @@ static void trace_after(uint32_t kind, uint32_t method, const uint32_t* a, uint3
         TM_INFO("D3DTRACE Create%s %ux%u fmt %s ms %u -> %08X obj %08X", method == 28 ? "RenderTarget" : method == 29 ? "DepthStencil" : "OffscreenPlain",
                 a[1], a[2], fourcc(a[3]).c_str(), method == 36 ? 0 : a[4], result, rd32(method == 28 ? a[7] : method == 29 ? a[7] : a[5]));
     if (g_trace < 2) return;
-    if (kind == 2 && method >= 81 && method <= 84) g_ft.draws++;
+    if (kind == 2 && method == 65) {
+        ++g_ft.textureBinds;
+        if (!a[2]) ++g_ft.nullTextures;
+        static std::map<uint64_t, int> textureSeen;
+        uint64_t key = (uint64_t(a[1]) << 32) | a[2];
+        if (textureSeen.size() < 512 && textureSeen.emplace(key, 1).second)
+            TM_INFO("D3DTRACE SetTexture stage=%u guest=%08X hr=%08X", a[1], a[2], result);
+        if (result != 0) TM_WARN("D3DTRACE SetTexture failed stage=%u guest=%08X hr=%08X", a[1], a[2], result);
+    } else if (kind == 2 && (method == 30 || method == 31)) {
+        if (method == 30) ++g_ft.updateSurfaces; else ++g_ft.updateTextures;
+        if (result != 0) TM_WARN("D3DTRACE %s failed src=%08X dst=%08X hr=%08X",
+            method == 30 ? "UpdateSurface" : "UpdateTexture", a[1], method == 30 ? a[3] : a[2], result);
+    } else if (kind == 2 && method == 37) {
+        static std::map<uint64_t, int> targetSeen;
+        uint64_t key = (uint64_t(a[1]) << 32) | a[2];
+        if (targetSeen.size() < 128 && targetSeen.emplace(key, 1).second)
+            TM_INFO("D3DTRACE SetRenderTarget slot=%u guest=%08X hr=%08X", a[1], a[2], result);
+        if (result != 0) TM_WARN("D3DTRACE SetRenderTarget failed slot=%u guest=%08X hr=%08X", a[1], a[2], result);
+    } else if (kind == 2 && method == 39) {
+        static uint32_t depthChanges = 0;
+        if (depthChanges++ < 16 || result != 0)
+            TM_INFO("D3DTRACE SetDepthStencilSurface guest=%08X hr=%08X", a[1], result);
+    } else if (kind == 2 && method == 47) {
+        static uint32_t viewports = 0;
+        if (viewports++ < 16) {
+            uint32_t x=rd32(a[1]), y=rd32(a[1]+4), w=rd32(a[1]+8), h=rd32(a[1]+12);
+            TM_INFO("D3DTRACE SetViewport x=%u y=%u size=%ux%u", x, y, w, h);
+        }
+    } else if (kind == 2 && (method == 32 || method == 34) && result != 0) {
+        TM_WARN("D3DTRACE %s failed src=%08X dst=%08X hr=%08X",
+            method == 32 ? "GetRenderTargetData" : "StretchRect", a[1], method == 32 ? a[2] : a[3], result);
+    } else if (kind == 2 && method == 17) {
+        static uint32_t loggedPresents = 0;
+        if ((loggedPresents++ % 120) == 0 || result != 0)
+            TM_INFO("D3DTRACE Device Present #%u hr=%08X", loggedPresents, result);
+    } else if (kind == 13 && method == 3) {
+        static uint32_t loggedSwapPresents = 0;
+        if ((loggedSwapPresents++ % 120) == 0 || result != 0)
+            TM_INFO("D3DTRACE SwapChain Present #%u hr=%08X", loggedSwapPresents, result);
+    } else if (kind == 2 && method >= 81 && method <= 84) {
+        ++g_ft.draws;
+        if (result != 0) ++g_ft.drawErrors;
+    }
     else if (kind == 2 && method == 43) g_ft.clears++;
     else if (kind == 2 && method == 32) g_ft.rtdata++;
     else if (kind == 2 && method == 34) g_ft.stretch++;
@@ -199,8 +241,7 @@ static void trace_after(uint32_t kind, uint32_t method, const uint32_t* a, uint3
 }
 static void trace_frame() {
     if (g_trace < 2) return;
-    TM_INFO("D3DFRAME %u draws %u clears %u occl ok %u (sum %u) wait %u rtdata %u stretch %u locks %u%s", g_presents.load(), g_ft.draws, g_ft.clears,
-            g_ft.qok, g_ft.qsum, g_ft.qwait, g_ft.rtdata, g_ft.stretch, g_ft.locks, g_ft.lockinfo.c_str());
+    TM_INFO("D3DFRAME %u draws %u drawErr %u clears %u texBinds %u nullTex %u updateTex %u updateSurf %u occlOk %u (sum %u) wait %u rtdata %u stretch %u locks %u%s", g_presents.load(), g_ft.draws, g_ft.drawErrors, g_ft.clears, g_ft.textureBinds, g_ft.nullTextures, g_ft.updateTextures, g_ft.updateSurfaces, g_ft.qok, g_ft.qsum, g_ft.qwait, g_ft.rtdata, g_ft.stretch, g_ft.locks, g_ft.lockinfo.c_str());
     g_ft = FrameTrace{};
 }
 

@@ -92,6 +92,16 @@ void copyLockBack(uint32_t address,uint32_t subresource){
         for(uint32_t row=0;row<data.rows;++row)std::memcpy(raw.data()+offset+row*data.pitch,static_cast<const uint8_t*>(pointer(data.guest))+row*data.pitch,data.rowBytes);
         uint32_t width=texture.mipWidth(data.compressed.level),height=texture.mipHeight(data.compressed.level);
         auto pixels=decodeDXT(texture.mode(),width,height,raw.data(),raw.size());
+        static std::atomic<uint32_t> dxtUploadLogCount{0};
+        uint32_t uploadIndex=dxtUploadLogCount.fetch_add(1,std::memory_order_relaxed);
+        if(uploadIndex<48){
+            uint32_t rawHash=2166136261u,pixelHash=2166136261u;
+            for(uint8_t v:raw){rawHash^=v;rawHash*=16777619u;}
+            for(uint8_t v:pixels){pixelHash^=v;pixelHash*=16777619u;}
+            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","DXT Upload object=%08x face=%u level=%u size=%ux%u rect=%d,%d-%d,%d raw=%zu rgba=%zu pitch=%u nativePitch=%u rawHash=%08x rgbaHash=%08x",
+                address,data.compressed.face,data.compressed.level,width,height,data.rectangle.left,data.rectangle.top,
+                data.rectangle.right,data.rectangle.bottom,raw.size(),pixels.size(),data.pitch,data.nativePitch,rawHash,pixelHash);
+        }
         for(int32_t row=0;row<data.rectangle.bottom-data.rectangle.top;++row)
             std::memcpy(static_cast<uint8_t*>(data.native)+row*data.nativePitch,pixels.data()+((size_t(data.rectangle.top)+row)*width+data.rectangle.left)*4,(data.rectangle.right-data.rectangle.left)*4);
     }
