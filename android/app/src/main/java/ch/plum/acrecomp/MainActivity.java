@@ -655,6 +655,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (thermalCapFps > 0) nativeSetMaxFps(thermalCapFps);
         if (!envs.contains(";AC_LANGUAGE=")) nativeSetEnv("AC_LANGUAGE", Launcher.get(prefs, "lang"));
         if (!envs.contains(";AC_CPU_DXT=")) nativeSetEnv("AC_CPU_DXT", "cpu".equals(Launcher.get(prefs, "dxt")) ? "1" : "0");
+        // Detailed D3D9 diagnostics only when the launcher logging option is enabled:
+        // correlate DXT upload, texture binding, draw calls and a delayed backbuffer readback.
+        boolean graphicsDiagnostics = "1".equals(Launcher.get(prefs, "log"));
+        if (!envs.contains(";AC_D3D_TRACE=")) nativeSetEnv("AC_D3D_TRACE", graphicsDiagnostics ? "2" : "0");
+        if (!envs.contains(";AC_FRAME_CHECK=")) nativeSetEnv("AC_FRAME_CHECK", graphicsDiagnostics ? "1" : "0");
         if (!envs.contains(";AC_VK_DRIVER=")) {
             String selectedDriver = Launcher.get(prefs, "driver");
             if ("custom".equals(selectedDriver)) {
