@@ -2,6 +2,8 @@ package ch.plum.acrecomp;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ComponentName;
+import android.content.ServiceConnection;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -10,6 +12,8 @@ import android.provider.OpenableColumns;
 import android.view.Gravity;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.os.IBinder;
+import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -34,6 +38,11 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
+import rikka.shizuku.Shizuku;
 
 /**
  * Host activity for the statically recompiled AssassinsCreed_Dx9.exe.
@@ -109,16 +118,51 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private float cpuEma = -1f;
     private static final int GPU_PERCENT = 0, GPU_BUSY_TOTAL = 1;
     private boolean gpuProbed;
+    private long gpuLastProbeMs;
     private File gpuUsageFile;
     private int gpuUsageKind;
-    private long gpuBusyPrev = -1, gpuTotalPrev = -1;
     private float gpuEma = -1f;
     private long energyPrevNWh = -1, energyPrevMs;
     private float powerEma = -1f;
     private static MainActivity current;
+    private static final int SHIZUKU_GPU_PERMISSION_REQUEST = 7403;
+    private volatile IShizukuGpuService shizukuGpuService;
+    private volatile int shizukuGpuValue = -1;
+    private final ScheduledExecutorService gpuMetricsExecutor = Executors.newSingleThreadScheduledExecutor();
+    private Shizuku.UserServiceArgs shizukuGpuArgs;
+    private boolean shizukuGpuBound;
+    private final Shizuku.OnRequestPermissionResultListener shizukuPermissionListener = (requestCode, grantResult) -> {
+        if (requestCode != SHIZUKU_GPU_PERMISSION_REQUEST) return;
+        if (grantResult == PackageManager.PERMISSION_GRANTED) {
+            prefs.edit().putBoolean("gpu_shizuku_enabled", true).apply();
+            bindShizukuGpuService();
+        } else {
+            android.widget.Toast.makeText(this, "Shizuku permission denied; GPU remains N/A", android.widget.Toast.LENGTH_LONG).show();
+        }
+    };
+    private final ServiceConnection shizukuGpuConnection = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName name, IBinder service) {
+            shizukuGpuService = IShizukuGpuService.Stub.asInterface(service);
+            shizukuGpuBound = true;
+            if (gpuMetricsExecutor.isShutdown()) return;
+            gpuMetricsExecutor.scheduleWithFixedDelay(() -> {
+                IShizukuGpuService remote = shizukuGpuService;
+                if (remote == null) return;
+                try { shizukuGpuValue = remote.readGpuUtilization(); }
+                catch (Exception e) { Log.w(TAG, "Shizuku GPU read", e); shizukuGpuValue = -1; }
+            }, 0, 1500, TimeUnit.MILLISECONDS);
+        }
+        @Override public void onServiceDisconnected(ComponentName name) {
+            shizukuGpuService = null;
+            shizukuGpuBound = false;
+            shizukuGpuArgs = null;
+            shizukuGpuValue = -1;
+        }
+    };
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Shizuku.addRequestPermissionResultListener(shizukuPermissionListener);
         prefs = getSharedPreferences("launcher", MODE_PRIVATE);
         S.apply(this, Launcher.get(prefs, "lang"));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -485,6 +529,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         super.onResume();
         resumed = true;
         immersive();
+        if (prefs != null && prefs.getBoolean("gpu_shizuku_enabled", false) && shizukuGpuArgs == null)
+            ui.postDelayed(this::bindShizukuGpuService, 500);
         if (started && surfaceReady) nativePause(false);
     }
 
@@ -655,6 +701,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (thermalCapFps > 0) nativeSetMaxFps(thermalCapFps);
         if (!envs.contains(";AC_LANGUAGE=")) nativeSetEnv("AC_LANGUAGE", Launcher.get(prefs, "lang"));
         if (!envs.contains(";AC_CPU_DXT=")) nativeSetEnv("AC_CPU_DXT", "cpu".equals(Launcher.get(prefs, "dxt")) ? "1" : "0");
+        // Detailed D3D9 diagnostics only when the launcher logging option is enabled:
+        // correlate DXT upload, texture binding, draw calls and a delayed backbuffer readback.
+        boolean graphicsDiagnostics = "1".equals(Launcher.get(prefs, "log"));
+        if (!envs.contains(";AC_D3D_TRACE=")) nativeSetEnv("AC_D3D_TRACE", graphicsDiagnostics ? "2" : "0");
+        if (!envs.contains(";AC_FRAME_CHECK=")) nativeSetEnv("AC_FRAME_CHECK", graphicsDiagnostics ? "1" : "0");
         if (!envs.contains(";AC_VK_DRIVER=")) {
             String selectedDriver = Launcher.get(prefs, "driver");
             if ("custom".equals(selectedDriver)) {
@@ -711,15 +762,17 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             R.string.hud_cpu_temp, R.string.hud_battery_temp, R.string.hud_cpu_load,
             R.string.hud_gpu_load, R.string.hud_ram, R.string.hud_battery_level, R.string.hud_battery_load
     };
-    private boolean hudEnabled(int i) { return prefs.getBoolean(HUD_KEYS[i], i == 0); }
+    private boolean hudEnabled(int i) { return prefs.getBoolean(HUD_KEYS[i], i == 0 || i >= 6); }
 
     private void showOverlaySettings() {
         new android.app.AlertDialog.Builder(this).setTitle(S.t(R.string.overlay_settings))
                 .setItems(new String[] { S.t(R.string.overlay_editor), S.t(R.string.overlay_hud),
-                        S.t(R.string.overlay_analog), S.t(R.string.menu_exit_game) }, (d, which) -> {
+                        S.t(R.string.overlay_analog), "GPU через Shizuku / Shizuku GPU access",
+                        S.t(R.string.menu_exit_game) }, (d, which) -> {
                     if (which == 0) showTouchEditor();
                     else if (which == 1) showHudSettings();
                     else if (which == 2) showAnalogSettings();
+                    else if (which == 3) showGpuAccessSettings();
                     else confirmExitGame();
                 }).show();
     }
@@ -731,6 +784,79 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     try { nativePause(true); } catch (Exception ignored) { }
                     finishAndRemoveTask(); android.os.Process.killProcess(android.os.Process.myPid());
                 }).show();
+    }
+
+    private void showGpuAccessSettings() {
+        boolean enabled = prefs.getBoolean("gpu_shizuku_enabled", false);
+        boolean serviceRunning = false;
+        boolean permissionGranted = false;
+        try {
+            serviceRunning = Shizuku.pingBinder();
+            permissionGranted = serviceRunning && !Shizuku.isPreV11()
+                    && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
+        } catch (Exception e) { Log.w(TAG, "Shizuku status", e); }
+        final boolean running = serviceRunning;
+        final boolean granted = permissionGranted;
+        String state = !running
+                ? "Shizuku не запущен или не установлен. Установи Shizuku, запусти службу через Wireless debugging и повтори."
+                : (granted ? "Доступ Shizuku разрешён. GPU-датчик будет читаться отдельным shell/root-процессом."
+                : "Shizuku запущен, но разрешение для AC Recomp ещё не выдано.");
+        new android.app.AlertDialog.Builder(this).setTitle("GPU utilization · Shizuku")
+                .setMessage(state + "\n\nВключено: " + (enabled ? "да" : "нет")
+                        + "\nОбычные HUD CPU/RAM/батареи работают независимо.")
+                .setPositiveButton(granted ? "Подключить" : "Запросить доступ", (d, w) -> {
+                    if (!running) {
+                        android.widget.Toast.makeText(this, "Сначала запусти Shizuku", android.widget.Toast.LENGTH_LONG).show();
+                    } else if (granted) {
+                        prefs.edit().putBoolean("gpu_shizuku_enabled", true).apply();
+                        bindShizukuGpuService();
+                    } else {
+                        try {
+                            if (Shizuku.isPreV11()) {
+                                android.widget.Toast.makeText(this, "Требуется Shizuku API v11 или новее", android.widget.Toast.LENGTH_LONG).show();
+                            } else Shizuku.requestPermission(SHIZUKU_GPU_PERMISSION_REQUEST);
+                        } catch (Exception e) {
+                            Log.w(TAG, "Shizuku permission request", e);
+                            android.widget.Toast.makeText(this, "Не удалось запросить Shizuku: " + e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+                        }
+                    }
+                })
+                .setNegativeButton(enabled ? "Отключить" : S.t(R.string.btn_cancel), (d, w) -> {
+                    prefs.edit().putBoolean("gpu_shizuku_enabled", false).apply();
+                    shizukuGpuValue = -1;
+                    unbindShizukuGpuService();
+                    updateHudMetrics();
+                })
+                .setNeutralButton("Закрыть", null).show();
+    }
+
+    private void bindShizukuGpuService() {
+        try {
+            if (!Shizuku.pingBinder() || Shizuku.isPreV11()
+                    || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) return;
+            if (shizukuGpuBound || shizukuGpuArgs != null) return;
+            shizukuGpuArgs = new Shizuku.UserServiceArgs(
+                    new ComponentName(getPackageName(), ShizukuGpuService.class.getName()))
+                    .processNameSuffix("gpu")
+                    .daemon(false)
+                    .tag("ac-recomp-gpu-metrics")
+                    .version(1);
+            Shizuku.bindUserService(shizukuGpuArgs, shizukuGpuConnection);
+        } catch (Exception e) {
+            shizukuGpuArgs = null;
+            Log.w(TAG, "bind Shizuku GPU service", e);
+            android.widget.Toast.makeText(this, "Shizuku GPU service: " + e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void unbindShizukuGpuService() {
+        if (shizukuGpuArgs == null) return;
+        try {
+            if (Shizuku.pingBinder()) Shizuku.unbindUserService(shizukuGpuArgs, shizukuGpuConnection, true);
+        } catch (Exception e) { Log.w(TAG, "unbind Shizuku GPU service", e); }
+        shizukuGpuArgs = null;
+        shizukuGpuBound = false;
+        shizukuGpuService = null;
     }
 
     private void showHudSettings() {
@@ -1088,15 +1214,19 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     /* ---------------- GPU (cross-vendor discovery) ---------------- */
 
+    private static final long GPU_REPROBE_INTERVAL_MS = 5000;
     private static final String[] GPU_STATIC_PATHS = {
+            // Qualcomm KGSL (Adreno)
             "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage",
             "/sys/class/kgsl/kgsl-3d0/busy_percent",
+            "/sys/class/kgsl/kgsl-3d0/gpubusy",
             "/sys/class/kgsl/kgsl-3d0/devfreq/gpu_load",
             "/sys/devices/platform/kgsl-3d0.0/gpu_busy_percentage",
+            // Mali / MediaTek
             "/sys/class/misc/mali0/device/utilisation",
             "/sys/class/misc/mali0/device/utilization",
-            "/sys/class/misc/mali0/device/gpuinfo",
             "/sys/devices/platform/mali/utilization",
+            // Other common vendor interfaces
             "/sys/kernel/gpu/gpu_busy",
             "/sys/devices/platform/gpusysfs/gpu_busy",
             "/sys/class/misc/pvrsrvkm/device/utilisation",
@@ -1105,68 +1235,123 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             "/sys/class/drm/card0/device/gpu_busy_percent",
             "/sys/class/devfreq/gpu/load",
             "/sys/kernel/ged/hal/gpu_utilization",
-            "/sys/module/ged/parameters/gpu_loading",
-            "/sys/class/kgsl/kgsl-3d0/gpubusy"
+            "/sys/module/ged/parameters/gpu_loading"
     };
     private static final String[] GPU_USAGE_FILES = {
-            "gpu_busy_percentage", "gpu_busy_percent", "gpu_load", "utilisation",
-            "utilization", "load", "gpu_busy", "gpuinfo"
+            "gpu_busy_percentage", "busy_percent", "gpu_busy_percent",
+            "gpu_load", "utilisation", "utilization", "load", "gpu_busy", "gpubusy"
     };
 
     private String gpuLoad() {
-        if (!gpuProbed) probeGpuUsage();
+        long now = SystemClock.elapsedRealtime();
+        if (gpuUsageFile == null && (!gpuProbed || now - gpuLastProbeMs >= GPU_REPROBE_INTERVAL_MS))
+            probeGpuUsage();
         int v = readGpuUsage();
+        if (v < 0) v = shizukuGpuValue;
         if (v < 0) return "N/A";
         gpuEma = gpuEma < 0 ? v : 0.55f * gpuEma + 0.45f * v;
         return String.format(java.util.Locale.US, "%.0f%%", gpuEma);
     }
+
     private void probeGpuUsage() {
         gpuProbed = true;
+        gpuLastProbeMs = SystemClock.elapsedRealtime();
+        gpuUsageFile = null;
+
         for (String path : GPU_STATIC_PATHS) if (acceptGpuNode(new File(path))) return;
-        for (String dir : new String[] { "/sys/class/devfreq", "/sys/devices/virtual/devfreq" }) {
-            File[] nodes = new File(dir).listFiles();
+
+        // Sysfs class entries are commonly symlinks, and vendor kernels do not use
+        // consistent KGSL/Mali device names. Probe class nodes instead of assuming
+        // the GPU is always exposed as /sys/class/devfreq/gpu.
+        for (String root : new String[] { "/sys/class/kgsl", "/sys/class/devfreq",
+                "/sys/devices/virtual/devfreq", "/sys/class/misc" }) {
+            File[] nodes = new File(root).listFiles();
             if (nodes == null) continue;
-            for (File n : nodes) {
-                if (!isGpuDeviceName(n.getName().toLowerCase(java.util.Locale.ROOT))) continue;
-                for (String f : GPU_USAGE_FILES) if (acceptGpuNode(new File(n, f))) return;
+            for (File node : nodes) {
+                String name = node.getName().toLowerCase(java.util.Locale.ROOT);
+                if (!isGpuDeviceName(name) && !root.endsWith("/kgsl")) continue;
+                if (probeGpuUsageInDirectory(node)) return;
+                File device = new File(node, "device");
+                if (probeGpuUsageInDirectory(device)) return;
             }
         }
-        File[] plat = new File("/sys/devices/platform").listFiles();
-        if (plat != null) for (File d : plat) {
-            if (!isGpuDeviceName(d.getName().toLowerCase(java.util.Locale.ROOT))) continue;
-            for (String f : GPU_USAGE_FILES) if (acceptGpuNode(new File(d, f))) return;
+
+        // Qualcomm and MediaTek frequently expose the real device below
+        // /sys/devices/platform/soc/<controller>, not at the legacy class path.
+        File[] platform = new File("/sys/devices/platform").listFiles();
+        if (platform != null) {
+            for (File node : platform) {
+                String name = node.getName().toLowerCase(java.util.Locale.ROOT);
+                if (isGpuDeviceName(name) && probeGpuUsageInDirectory(node)) return;
+                if (name.equals("soc")) {
+                    File[] devices = node.listFiles();
+                    if (devices == null) continue;
+                    for (File device : devices) {
+                        String deviceName = device.getName().toLowerCase(java.util.Locale.ROOT);
+                        if (isGpuDeviceName(deviceName) && probeGpuUsageInDirectory(device)) return;
+                    }
+                }
+            }
         }
     }
+
+    private boolean probeGpuUsageInDirectory(File dir) {
+        for (String name : GPU_USAGE_FILES)
+            if (acceptGpuNode(new File(dir, name))) return true;
+        return false;
+    }
+
     private boolean acceptGpuNode(File f) {
-        if (!f.isFile() || !f.canRead()) return false;
+        if (!f.isFile()) return false;
         String raw = readSmall(f).trim();
         if (raw.isEmpty()) return false;
-        boolean digits = false;
-        for (int i = 0; i < raw.length(); i++) if (Character.isDigit(raw.charAt(i))) { digits = true; break; }
-        if (!digits) return false;
+        if (f.getName().equals("gpubusy")) {
+            String[] parts = raw.split("\\s+");
+            if (parts.length < 2) return false;
+            try {
+                Long.parseLong(parts[0]);
+                Long.parseLong(parts[1]);
+            } catch (NumberFormatException e) { return false; }
+            gpuUsageKind = GPU_BUSY_TOTAL;
+        } else {
+            // Do not mistake gpuinfo/model strings (for example "Mali-G710")
+            // or arbitrary sysfs text for a utilization percentage.
+            float parsed = parsePercentSmart(raw);
+            if (parsed < 0 || parsed > 100) return false;
+            gpuUsageKind = GPU_PERCENT;
+        }
         gpuUsageFile = f;
-        gpuUsageKind = f.getName().equals("gpubusy") ? GPU_BUSY_TOTAL : GPU_PERCENT;
         return true;
     }
+
     private int readGpuUsage() {
         if (gpuUsageFile == null) return -1;
         String raw = readSmall(gpuUsageFile).trim();
-        if (raw.isEmpty()) { gpuProbed = false; gpuUsageFile = null; return -1; }
+        if (raw.isEmpty()) {
+            gpuUsageFile = null;
+            gpuProbed = false;
+            return -1;
+        }
         if (gpuUsageKind == GPU_BUSY_TOTAL) {
             String[] p = raw.split("\\s+");
             if (p.length < 2) return -1;
             try {
                 long busy = Long.parseLong(p[0]), total = Long.parseLong(p[1]);
-                int out = -1;
-                if (gpuBusyPrev >= 0 && total > gpuTotalPrev) {
-                    long db = busy - gpuBusyPrev, dt = total - gpuTotalPrev;
-                    if (dt > 0 && db >= 0 && db <= dt) out = clampPct(100f * db / dt);
-                }
-                gpuBusyPrev = busy; gpuTotalPrev = total;
-                return out;
+                // KGSL gpubusy reports the driver's most recently completed
+                // busy/total measurement window. The kernel periodically copies
+                // the counters to *_old and resets the accumulators, so these
+                // are NOT monotonic lifetime counters: do not subtract samples.
+                if (busy < 0 || total <= 0) return -1;
+                return clampPct(100f * busy / total);
             } catch (NumberFormatException e) { return -1; }
         }
-        return parsePercentSmart(raw);
+        int value = parsePercentSmart(raw);
+        if (value < 0 || value > 100) {
+            gpuUsageFile = null;
+            gpuProbed = false;
+            return -1;
+        }
+        return value;
     }
     private static boolean isGpuDeviceName(String name) {
         return name.contains("gpu") || name.contains("kgsl") || name.contains("mali")
@@ -1508,5 +1693,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             return true;
         }
         return super.dispatchGenericMotionEvent(e);
+    }
+    @Override protected void onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener);
+        unbindShizukuGpuService();
+        gpuMetricsExecutor.shutdownNow();
+        super.onDestroy();
     }
 }
