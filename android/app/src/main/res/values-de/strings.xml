@@ -87,12 +87,14 @@
     <string name="hud_battery_temp">Akkutemperatur</string>
     <string name="hud_cpu_load">CPU-Auslastung</string>
     <string name="hud_gpu_load">GPU-Auslastung</string>
+    <string name="hud_ram">Arbeitsspeicher</string>
     <string name="hud_battery_level">Akkustand</string>
     <string name="hud_fps_value">FPS: %1$.1f</string>
     <string name="hud_driver_value">Treiber: %1$s</string>
     <string name="hud_renderer_value">Renderer: DXVK / Vulkan</string>
     <string name="hud_temp_value">%1$s-Temp.: %2$s</string>
     <string name="hud_load_value">%1$s-Last: %2$s</string>
+    <string name="hud_ram_value">RAM: %1$s</string>
     <string name="hud_battery_value">Akku: %1$s</string>
     <string name="hud_driver_auto">automatisch</string>
     <string name="analog_settings">Analoge Steuerung</string>
@@ -100,8 +102,8 @@
     <string name="analog_stick_deadzone">Totzone des linken Sticks (%)</string>
     <string name="analog_camera_sensitivity">Kameraempfindlichkeit</string>
     <string name="analog_camera_deadzone">Kamera-Totzone (%)</string>
-    <string name="hud_battery_load">Akku-Strom / Last</string>
-    <string name="hud_current_value">Akkustrom: %1$s</string>
+    <string name="hud_battery_load">Leistungsaufnahme (W)</string>
+    <string name="hud_current_value">Leistung: %1$s</string>
     <string name="analog_movement_mode">Bewegungssteuerung</string>
     <string name="analog_camera_mode">Kamerasteuerung</string>
     <string name="analog_mode_stick">Virtueller linker Stick</string>

@@ -89,12 +89,14 @@
     <string name="hud_battery_temp">Температура батареи</string>
     <string name="hud_cpu_load">Загрузка CPU</string>
     <string name="hud_gpu_load">Загрузка GPU</string>
+    <string name="hud_ram">Оперативная память</string>
     <string name="hud_battery_level">Заряд батареи</string>
     <string name="hud_fps_value">FPS: %1$.1f</string>
     <string name="hud_driver_value">Драйвер: %1$s</string>
     <string name="hud_renderer_value">Рендерер: DXVK / Vulkan</string>
     <string name="hud_temp_value">Темп. %1$s: %2$s</string>
     <string name="hud_load_value">Загрузка %1$s: %2$s</string>
+    <string name="hud_ram_value">RAM: %1$s</string>
     <string name="hud_battery_value">Батарея: %1$s</string>
     <string name="hud_driver_auto">авто</string>
     <string name="analog_settings">Аналоговое управление</string>
@@ -102,8 +104,8 @@
     <string name="analog_stick_deadzone">Мёртвая зона левого стика (%)</string>
     <string name="analog_camera_sensitivity">Чувствительность камеры</string>
     <string name="analog_camera_deadzone">Мёртвая зона камеры (%)</string>
-    <string name="hud_battery_load">Ток / нагрузка батареи</string>
-    <string name="hud_current_value">Ток батареи: %1$s</string>
+    <string name="hud_battery_load">Мощность / расход батареи (Вт)</string>
+    <string name="hud_current_value">Мощность: %1$s</string>
     <string name="analog_movement_mode">Режим движения</string>
     <string name="analog_camera_mode">Режим обзора камеры</string>
     <string name="analog_mode_stick">Виртуальный левый стик</string>

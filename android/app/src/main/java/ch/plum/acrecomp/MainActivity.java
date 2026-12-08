@@ -103,7 +103,18 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private boolean editorPadWasVisible;
     private boolean touchOverlayOverride, touchOverlayUserState;
     private int lastPresentCount; private long lastFpsSampleMs; private float measuredFps;
-    private long lastCpuTotal, lastCpuIdle; private float cpuLoadPercent = -1f;
+    private long lastCpuTotal, lastCpuIdle;
+    private long lastHpmActive = -1, lastHpmTotal = -1;
+    private final java.util.HashMap<String, long[]> cpuTimeInState = new java.util.HashMap<>();
+    private float cpuEma = -1f;
+    private static final int GPU_PERCENT = 0, GPU_BUSY_TOTAL = 1;
+    private boolean gpuProbed;
+    private File gpuUsageFile;
+    private int gpuUsageKind;
+    private long gpuBusyPrev = -1, gpuTotalPrev = -1;
+    private float gpuEma = -1f;
+    private long energyPrevNWh = -1, energyPrevMs;
+    private float powerEma = -1f;
     private static MainActivity current;
 
     @Override protected void onCreate(Bundle b) {
@@ -693,12 +704,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private static final String[] HUD_KEYS = {
             "hud_fps", "hud_driver", "hud_renderer", "hud_gpu_temp", "hud_cpu_temp",
-            "hud_battery_temp", "hud_cpu_load", "hud_gpu_load", "hud_battery_level", "hud_battery_load"
+            "hud_battery_temp", "hud_cpu_load", "hud_gpu_load", "hud_ram", "hud_battery_level", "hud_battery_load"
     };
     private static final int[] HUD_LABELS = {
             R.string.hud_fps, R.string.hud_driver, R.string.hud_renderer, R.string.hud_gpu_temp,
             R.string.hud_cpu_temp, R.string.hud_battery_temp, R.string.hud_cpu_load,
-            R.string.hud_gpu_load, R.string.hud_battery_level, R.string.hud_battery_load
+            R.string.hud_gpu_load, R.string.hud_ram, R.string.hud_battery_level, R.string.hud_battery_load
     };
     private boolean hudEnabled(int i) { return prefs.getBoolean(HUD_KEYS[i], i == 0); }
 
@@ -805,8 +816,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (hudEnabled(5)) appendHud(out, S.f(R.string.hud_temp_value, "BAT", batteryTemp()));
         if (hudEnabled(6)) appendHud(out, S.f(R.string.hud_load_value, "CPU", cpuLoad()));
         if (hudEnabled(7)) appendHud(out, S.f(R.string.hud_load_value, "GPU", gpuLoad()));
-        if (hudEnabled(8)) appendHud(out, S.f(R.string.hud_battery_value, batteryLevel()));
-        if (hudEnabled(9)) appendHud(out, S.f(R.string.hud_current_value, batteryCurrent()));
+        if (hudEnabled(8)) appendHud(out, S.f(R.string.hud_ram_value, ramUsage()));
+        if (hudEnabled(9)) appendHud(out, S.f(R.string.hud_battery_value, batteryLevel()));
+        if (hudEnabled(10)) appendHud(out, S.f(R.string.hud_current_value, batteryPower()));
         hudView.setText(out.toString()); hudView.setVisibility(out.length() == 0 ? View.GONE : View.VISIBLE);
     }
     private void appendHud(StringBuilder out, String line) { if (out.length() > 0) out.append('\n'); out.append(line); }
@@ -844,13 +856,113 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             return t > 0 ? String.format(java.util.Locale.US, "%.1f°C", t / 10f) : "N/A";
         } catch (Exception e) { return "N/A"; }
     }
-    private String batteryCurrent() {
+    private static final String[] POWER_SUPPLY_DIRS = {
+            "/sys/class/power_supply/battery",
+            "/sys/class/power_supply/bms",
+            "/sys/class/power_supply/maxfg",
+            "/sys/class/power_supply/max170xx_battery"
+    };
+    private String batteryPower() {
         try {
             Intent i = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-            if (i == null) return "N/A";
-            int ua = i.getIntExtra("current_now", Integer.MIN_VALUE);
-            return ua == Integer.MIN_VALUE ? "N/A" : String.format(java.util.Locale.US, "%+.0f mA", ua / 1000f);
+            long ua = batteryCurrentMicroAmps(i);
+            long mv = batteryVoltageMv(i);
+            double watts = ua != Long.MIN_VALUE && mv > 0 ? Math.abs(ua) * mv / 1_000_000_000.0 : -1;
+            if (watts < 0) watts = batterySysfsPower();
+            if (watts < 0) watts = batteryEnergyCounterPower();
+            if (watts < 0) {
+                return ua != Long.MIN_VALUE
+                        ? String.format(java.util.Locale.US, "%d mA", Math.abs(ua) / 1000)
+                        : "N/A";
+            }
+            powerEma = powerEma < 0 ? (float) watts : 0.6f * powerEma + 0.4f * (float) watts;
+            long ma = ua != Long.MIN_VALUE ? Math.abs(ua) / 1000 : -1;
+            return ma >= 0
+                    ? String.format(java.util.Locale.US, "%.2f W (%d mA)", powerEma, ma)
+                    : String.format(java.util.Locale.US, "%.2f W", powerEma);
         } catch (Exception e) { return "N/A"; }
+    }
+    /** Framework current (µA, OEM scale corrected) → sticky-intent extra → power_supply sysfs. */
+    private long batteryCurrentMicroAmps(Intent i) {
+        try {
+            android.os.BatteryManager bm = (android.os.BatteryManager) getSystemService(BATTERY_SERVICE);
+            if (bm != null) {
+                long v = bm.getLongProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+                if (v != Long.MIN_VALUE && v != Integer.MIN_VALUE && v != 0) return normalizeCurrentToMicroAmps(v);
+            }
+        } catch (Exception ignored) { }
+        if (i != null && i.getExtras() != null) {
+            Object v = i.getExtras().get("current_now");
+            if (v instanceof Long && (Long) v != 0) return normalizeCurrentToMicroAmps((Long) v);
+            if (v instanceof Integer && (Integer) v != 0) return normalizeCurrentToMicroAmps((Integer) v);
+        }
+        for (String dir : POWER_SUPPLY_DIRS) {
+            long v = readLong(new File(dir, "current_now"));
+            if (v == Long.MIN_VALUE || v == 0) v = readLong(new File(dir, "ibat_now"));
+            if (v != Long.MIN_VALUE && v != 0) return normalizeCurrentToMicroAmps(v);
+        }
+        File[] nodes = new File("/sys/class/power_supply").listFiles();
+        if (nodes != null) for (File n : nodes) {
+            long v = readLong(new File(n, "current_now"));
+            if (v != Long.MIN_VALUE && v != 0) return normalizeCurrentToMicroAmps(v);
+        }
+        return Long.MIN_VALUE;
+    }
+    /**
+     * The API promises microamps, but some OEMs report milliamps or nanoamps.
+     * Pick the scale that lands in the plausible 1–30000 mA range of a phone battery,
+     * preferring the documented µA scale when both fit.
+     */
+    private static long normalizeCurrentToMicroAmps(long raw) {
+        long a = Math.abs(raw);
+        if (a / 1000 >= 1 && a / 1000 <= 30000) return raw;                   /* µA */
+        if (a >= 1 && a <= 30000) return raw * 1000;                           /* mA */
+        if (a / 1_000_000 >= 1 && a / 1_000_000 <= 30000) return raw / 1000;   /* nA */
+        return raw;                                                            /* assume µA */
+    }
+    /** Instantaneous power in W from power_now/power_avg (µW), when the fuel gauge exposes it. */
+    private double batterySysfsPower() {
+        for (String dir : POWER_SUPPLY_DIRS) {
+            long uw = readLong(new File(dir, "power_now"));
+            if (uw == Long.MIN_VALUE || uw == 0) uw = readLong(new File(dir, "power_avg"));
+            if (uw != Long.MIN_VALUE && uw != 0) return Math.abs(uw) / 1_000_000.0;
+        }
+        File[] nodes = new File("/sys/class/power_supply").listFiles();
+        if (nodes != null) for (File n : nodes) {
+            long uw = readLong(new File(n, "power_now"));
+            if (uw != Long.MIN_VALUE && uw != 0) return Math.abs(uw) / 1_000_000.0;
+        }
+        return -1;
+    }
+    /** Power from the cumulative energy counter (nWh) over the elapsed time between samples. */
+    private double batteryEnergyCounterPower() {
+        try {
+            android.os.BatteryManager bm = (android.os.BatteryManager) getSystemService(BATTERY_SERVICE);
+            if (bm == null) return -1;
+            long nwh = bm.getLongProperty(android.os.BatteryManager.BATTERY_PROPERTY_ENERGY_COUNTER);
+            if (nwh == Long.MIN_VALUE || nwh == Integer.MIN_VALUE) return -1;
+            long now = SystemClock.elapsedRealtime();
+            double watts = -1;
+            if (energyPrevNWh >= 0 && now > energyPrevMs) {
+                long de = Math.abs(nwh - energyPrevNWh), dt = now - energyPrevMs;
+                if (dt > 0 && de > 0) watts = de * 3.6e-6 / (dt / 1000.0); /* nWh → W */
+            }
+            energyPrevNWh = nwh; energyPrevMs = now;
+            return watts;
+        } catch (Exception e) { return -1; }
+    }
+    private long batteryVoltageMv(Intent i) {
+        try {
+            if (i != null) {
+                int mv = i.getIntExtra(android.os.BatteryManager.EXTRA_VOLTAGE, -1);
+                if (mv > 0) return mv;
+            }
+            for (String dir : POWER_SUPPLY_DIRS) {
+                long uv = readLong(new File(dir, "voltage_now"));
+                if (uv > 0) return uv / 1000; /* µV → mV */
+            }
+        } catch (Exception ignored) { }
+        return -1;
     }
     private String batteryLevel() {
         try {
@@ -861,33 +973,249 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             return level >= 0 && scale > 0 ? (level * 100 / scale) + "%" : "N/A";
         } catch (Exception e) { return "N/A"; }
     }
+    private String ramUsage() {
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (am == null) return "N/A";
+            android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+            am.getMemoryInfo(mi);
+            if (mi.totalMem <= 0) return "N/A";
+            long used = mi.totalMem - mi.availMem;
+            long pct = Math.min(100, Math.max(0, 100 * used / mi.totalMem));
+            return String.format(java.util.Locale.US, "%s / %s (%d%%)", gib(used), gib(mi.totalMem), pct);
+        } catch (Exception e) { return "N/A"; }
+    }
+    private static String gib(long bytes) {
+        return String.format(java.util.Locale.US, "%.1f GB", bytes / 1073741824.0);
+    }
+    /* ---------------- CPU ---------------- */
+
     private String cpuLoad() {
+        int v = cpuFromHardwareProps();
+        if (v < 0) v = cpuFromProcStat();
+        if (v < 0) v = cpuFromTimeInState();
+        if (v < 0) v = cpuFromCpufreq();
+        if (v < 0) v = cpuFromLoadAvg();
+        if (v < 0) return "N/A";
+        cpuEma = cpuEma < 0 ? v : 0.55f * cpuEma + 0.45f * v;
+        return String.format(java.util.Locale.US, "%.0f%%", cpuEma);
+    }
+    /** Exact per-core load; only granted to privileged/system callers, so usually throws. */
+    private int cpuFromHardwareProps() {
+        try {
+            android.os.HardwarePropertiesManager hpm =
+                    (android.os.HardwarePropertiesManager) getSystemService(HARDWARE_PROPERTIES_SERVICE);
+            if (hpm == null) return -1;
+            android.os.CpuUsageInfo[] infos = hpm.getCpuUsages();
+            if (infos == null || infos.length == 0) return -1;
+            long active = 0, total = 0;
+            for (android.os.CpuUsageInfo u : infos) { active += u.getActive(); total += u.getTotal(); }
+            int out = -1;
+            if (lastHpmActive >= 0 && total > lastHpmTotal) {
+                long da = active - lastHpmActive, dt = total - lastHpmTotal;
+                if (dt > 0) out = clampPct(100f * da / dt);
+            }
+            lastHpmActive = active; lastHpmTotal = total;
+            return out;
+        } catch (Throwable ignored) { return -1; }
+    }
+    private int cpuFromProcStat() {
         try (BufferedReader br = new BufferedReader(new InputStreamReader(new java.io.FileInputStream("/proc/stat")))) {
             String[] v = br.readLine().trim().split("\\s+");
             long total = 0; for (int i = 1; i < v.length; i++) total += Long.parseLong(v[i]);
             long idle = Long.parseLong(v[4]) + (v.length > 5 ? Long.parseLong(v[5]) : 0);
             long dt = total - lastCpuTotal, di = idle - lastCpuIdle;
-            lastCpuTotal = total; lastCpuIdle = idle; if (dt > 0) cpuLoadPercent = 100f * (dt - di) / dt;
-            return cpuLoadPercent >= 0 ? String.format(java.util.Locale.US, "%.0f%%", cpuLoadPercent) : "N/A";
-        } catch (Exception e) { return "N/A"; }
+            lastCpuTotal = total; lastCpuIdle = idle;
+            if (dt > 0) return clampPct(100f * (dt - di) / dt);
+        } catch (Exception ignored) { }
+        return -1;
     }
-    private String gpuLoad() {
-        String[] paths = { "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage", "/sys/class/kgsl/kgsl-3d0/busy_percent",
-                "/sys/devices/platform/kgsl-3d0.0/gpu_busy_percentage" };
-        for (String path : paths) { String v = readSmall(new File(path)).trim(); if (!v.isEmpty()) return v.endsWith("%") ? v : v + "%"; }
-        File devfreq = new File("/sys/class/devfreq"); File[] nodes = devfreq.listFiles();
-        if (nodes != null) for (File node : nodes) {
-            String name = node.getName().toLowerCase(java.util.Locale.ROOT);
-            String v = readSmall(new File(node, "load")).trim();
-            if (v.isEmpty()) v = readSmall(new File(node, "gpu_busy_percentage")).trim();
-            if (!v.isEmpty() && (name.contains("gpu") || name.contains("kgsl"))) return v.endsWith("%") ? v : v + "%";
+    /**
+     * Frequency-residency estimate from the kernel's cpufreq statistics (the same source
+     * Android's own BatteryStats uses): each core's load is the frequency-weighted share of
+     * time it spent at each OPP, averaged over the cores that have statistics.
+     */
+    private int cpuFromTimeInState() {
+        File[] cpus = new File("/sys/devices/system/cpu").listFiles((d, n) -> n.matches("cpu\\d+"));
+        if (cpus == null) return -1;
+        double sum = 0; int used = 0;
+        for (File c : cpus) {
+            String text = readAll(new File(c, "cpufreq/stats/time_in_state"));
+            if (text.isEmpty()) continue;
+            String[] lines = text.trim().split("\n");
+            long[] prev = cpuTimeInState.get(c.getName());
+            boolean first = prev == null || prev.length != lines.length;
+            if (first) prev = new long[lines.length];
+            long dtSum = 0; double weighted = 0; long maxF = 0; boolean ok = true;
+            for (int i = 0; i < lines.length; i++) {
+                String[] p = lines[i].trim().split("\\s+");
+                if (p.length < 2) { ok = false; break; }
+                try {
+                    long freq = Long.parseLong(p[0]), t = Long.parseLong(p[1]);
+                    long dt = first ? 0 : t - prev[i];
+                    if (dt < 0) dt = t; /* stats reset on hotplug */
+                    prev[i] = t; dtSum += dt; weighted += (double) dt * freq;
+                    if (freq > maxF) maxF = freq;
+                } catch (NumberFormatException e) { ok = false; break; }
+            }
+            cpuTimeInState.put(c.getName(), prev);
+            if (!ok || dtSum <= 0 || maxF <= 0) continue;
+            sum += weighted / ((double) dtSum * maxF) * 100.0; used++;
         }
-        return "N/A";
+        return used > 0 ? clampPct((float) (sum / used)) : -1;
+    }
+    /** Instantaneous frequency vs max, for kernels without readable cpufreq statistics. */
+    private int cpuFromCpufreq() {
+        File[] cpus = new File("/sys/devices/system/cpu").listFiles((d, n) -> n.matches("cpu\\d+"));
+        if (cpus == null) return -1;
+        float sum = 0; int n = 0;
+        for (File c : cpus) {
+            long max = readLong(new File(c, "cpufreq/cpuinfo_max_freq"));
+            long cur = readLong(new File(c, "cpufreq/scaling_cur_freq"));
+            if (cur < 0) cur = readLong(new File(c, "cpufreq/cpuinfo_cur_freq"));
+            if (max <= 0 || cur < 0) continue;
+            sum += Math.min(100f, 100f * cur / max); n++;
+        }
+        return n > 0 ? clampPct(sum / n) : -1;
+    }
+    private int cpuFromLoadAvg() {
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(new java.io.FileInputStream("/proc/loadavg")))) {
+            float load = Float.parseFloat(br.readLine().trim().split("\\s+")[0]);
+            int cores = Math.max(1, Runtime.getRuntime().availableProcessors());
+            return clampPct(100f * load / cores);
+        } catch (Exception e) { return -1; }
+    }
+
+    /* ---------------- GPU (cross-vendor discovery) ---------------- */
+
+    private static final String[] GPU_STATIC_PATHS = {
+            "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage",
+            "/sys/class/kgsl/kgsl-3d0/busy_percent",
+            "/sys/class/kgsl/kgsl-3d0/devfreq/gpu_load",
+            "/sys/devices/platform/kgsl-3d0.0/gpu_busy_percentage",
+            "/sys/class/misc/mali0/device/utilisation",
+            "/sys/class/misc/mali0/device/utilization",
+            "/sys/class/misc/mali0/device/gpuinfo",
+            "/sys/devices/platform/mali/utilization",
+            "/sys/kernel/gpu/gpu_busy",
+            "/sys/devices/platform/gpusysfs/gpu_busy",
+            "/sys/class/misc/pvrsrvkm/device/utilisation",
+            "/sys/class/pvr/utilisation",
+            "/sys/class/pvr/gpu_utilisation",
+            "/sys/class/drm/card0/device/gpu_busy_percent",
+            "/sys/class/devfreq/gpu/load",
+            "/sys/kernel/ged/hal/gpu_utilization",
+            "/sys/module/ged/parameters/gpu_loading",
+            "/sys/class/kgsl/kgsl-3d0/gpubusy"
+    };
+    private static final String[] GPU_USAGE_FILES = {
+            "gpu_busy_percentage", "gpu_busy_percent", "gpu_load", "utilisation",
+            "utilization", "load", "gpu_busy", "gpuinfo"
+    };
+
+    private String gpuLoad() {
+        if (!gpuProbed) probeGpuUsage();
+        int v = readGpuUsage();
+        if (v < 0) return "N/A";
+        gpuEma = gpuEma < 0 ? v : 0.55f * gpuEma + 0.45f * v;
+        return String.format(java.util.Locale.US, "%.0f%%", gpuEma);
+    }
+    private void probeGpuUsage() {
+        gpuProbed = true;
+        for (String path : GPU_STATIC_PATHS) if (acceptGpuNode(new File(path))) return;
+        for (String dir : new String[] { "/sys/class/devfreq", "/sys/devices/virtual/devfreq" }) {
+            File[] nodes = new File(dir).listFiles();
+            if (nodes == null) continue;
+            for (File n : nodes) {
+                if (!isGpuDeviceName(n.getName().toLowerCase(java.util.Locale.ROOT))) continue;
+                for (String f : GPU_USAGE_FILES) if (acceptGpuNode(new File(n, f))) return;
+            }
+        }
+        File[] plat = new File("/sys/devices/platform").listFiles();
+        if (plat != null) for (File d : plat) {
+            if (!isGpuDeviceName(d.getName().toLowerCase(java.util.Locale.ROOT))) continue;
+            for (String f : GPU_USAGE_FILES) if (acceptGpuNode(new File(d, f))) return;
+        }
+    }
+    private boolean acceptGpuNode(File f) {
+        if (!f.isFile() || !f.canRead()) return false;
+        String raw = readSmall(f).trim();
+        if (raw.isEmpty()) return false;
+        boolean digits = false;
+        for (int i = 0; i < raw.length(); i++) if (Character.isDigit(raw.charAt(i))) { digits = true; break; }
+        if (!digits) return false;
+        gpuUsageFile = f;
+        gpuUsageKind = f.getName().equals("gpubusy") ? GPU_BUSY_TOTAL : GPU_PERCENT;
+        return true;
+    }
+    private int readGpuUsage() {
+        if (gpuUsageFile == null) return -1;
+        String raw = readSmall(gpuUsageFile).trim();
+        if (raw.isEmpty()) { gpuProbed = false; gpuUsageFile = null; return -1; }
+        if (gpuUsageKind == GPU_BUSY_TOTAL) {
+            String[] p = raw.split("\\s+");
+            if (p.length < 2) return -1;
+            try {
+                long busy = Long.parseLong(p[0]), total = Long.parseLong(p[1]);
+                int out = -1;
+                if (gpuBusyPrev >= 0 && total > gpuTotalPrev) {
+                    long db = busy - gpuBusyPrev, dt = total - gpuTotalPrev;
+                    if (dt > 0 && db >= 0 && db <= dt) out = clampPct(100f * db / dt);
+                }
+                gpuBusyPrev = busy; gpuTotalPrev = total;
+                return out;
+            } catch (NumberFormatException e) { return -1; }
+        }
+        return parsePercentSmart(raw);
+    }
+    private static boolean isGpuDeviceName(String name) {
+        return name.contains("gpu") || name.contains("kgsl") || name.contains("mali")
+                || name.contains("g3d") || name.contains("adreno") || name.contains("pvr")
+                || name.contains("powervr") || name.contains("rogue") || name.contains("xclipse")
+                || name.contains("sgpu");
+    }
+    /** Reads a percentage from "15", "15%", "15 @ 400MHz", "gpu_utilisation 23" or a 0..100 float. */
+    private static int parsePercentSmart(String raw) {
+        String s = raw.trim().toLowerCase(java.util.Locale.ROOT);
+        int idx = s.indexOf("util");
+        float v = idx >= 0 ? firstNumber(s.substring(idx)) : -1f;
+        if (v < 0) v = firstNumber(s);
+        return v < 0 ? -1 : clampPct(v);
+    }
+    private static float firstNumber(String s) {
+        int i = 0, n = s.length();
+        while (i < n && !Character.isDigit(s.charAt(i)) && s.charAt(i) != '-') i++;
+        int start = i;
+        if (i < n && s.charAt(i) == '-') i++;
+        boolean dot = false;
+        while (i < n && (Character.isDigit(s.charAt(i)) || (!dot && s.charAt(i) == '.'))) {
+            if (s.charAt(i) == '.') dot = true;
+            i++;
+        }
+        if (i == start) return -1f;
+        try { return Float.parseFloat(s.substring(start, i)); } catch (Exception e) { return -1f; }
+    }
+    private static int clampPct(float v) { return (int) Math.max(0, Math.min(100, Math.round(v))); }
+    private static long readLong(File f) {
+        String v = readSmall(f).trim();
+        int end = 0;
+        while (end < v.length() && (Character.isDigit(v.charAt(end)) || v.charAt(end) == '-')) end++;
+        if (end == 0) return Long.MIN_VALUE;
+        try { return Long.parseLong(v.substring(0, end)); } catch (Exception e) { return Long.MIN_VALUE; }
     }
     private static String readSmall(File f) {
         try (BufferedReader br = new BufferedReader(new InputStreamReader(new java.io.FileInputStream(f)))) {
             String line = br.readLine(); return line == null ? "" : line;
         } catch (Exception e) { return ""; }
+    }
+    private static String readAll(File f) {
+        if (!f.canRead()) return "";
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(new java.io.FileInputStream(f)))) {
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line).append('\n');
+        } catch (Exception e) { return ""; }
+        return sb.toString();
     }
 
     private TextView editorTool(String glyph, LinearLayout parent, View.OnClickListener click) {
