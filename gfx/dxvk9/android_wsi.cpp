@@ -46,7 +46,7 @@ extern "C" void dxvkAndroidSetRenderSize(uint32_t width,uint32_t height){std::lo
 #ifdef __ANDROID__
     __android_log_print(ANDROID_LOG_INFO,"AC-Wsi","render size requested=%ux%u screen=%ux%u buffer=%ux%u",width,height,screenWidth,screenHeight,bufferWidth,bufferHeight);
     // Same as dxvkAndroidSetWindow when the window came first.
-    if(currentWindow&&!bufferWidth&&width&&height&&width<screenWidth&&height<screenHeight){
+    if(currentWindow&&!bufferWidth&&width&&height&&(width!=screenWidth||height!=screenHeight)){
         int rc=ANativeWindow_setBuffersGeometry(currentWindow,width,height,0);
         if(rc==0){bufferWidth=width;bufferHeight=height;}
         __android_log_print(ANDROID_LOG_INFO,"AC-Wsi","setBuffersGeometry render=%ux%u rc=%d actual=%ux%u",width,height,rc,ANativeWindow_getWidth(currentWindow),ANativeWindow_getHeight(currentWindow));
@@ -66,7 +66,7 @@ extern "C" void dxvkAndroidSetWindow(ANativeWindow* window){
     // Below native resolution, present at the render size and let the Android
     // compositor scale the surface: the swap chain blit no longer writes a
     // full-screen image every frame (Adreno 610: 2.5 MB per frame at 2340x1080).
-    if(window&&renderWidth&&renderHeight&&renderWidth<screenWidth&&renderHeight<screenHeight){
+    if(window&&renderWidth&&renderHeight&&(renderWidth!=screenWidth||renderHeight!=screenHeight)){
         int rc=ANativeWindow_setBuffersGeometry(window,renderWidth,renderHeight,0);
         if(rc==0){bufferWidth=renderWidth;bufferHeight=renderHeight;}
         __android_log_print(ANDROID_LOG_INFO,"AC-Wsi","new surface screen=%ux%u render=%ux%u geometry rc=%d buffer=%ux%u actual=%ux%u",
