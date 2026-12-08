@@ -112,7 +112,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private long gpuLastProbeMs;
     private File gpuUsageFile;
     private int gpuUsageKind;
-    private long gpuBusyPrev = -1, gpuTotalPrev = -1;
     private float gpuEma = -1f;
     private long energyPrevNWh = -1, energyPrevMs;
     private float powerEma = -1f;
@@ -1136,8 +1135,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         gpuProbed = true;
         gpuLastProbeMs = SystemClock.elapsedRealtime();
         gpuUsageFile = null;
-        gpuBusyPrev = -1;
-        gpuTotalPrev = -1;
 
         for (String path : GPU_STATIC_PATHS) if (acceptGpuNode(new File(path))) return;
 
@@ -1218,14 +1215,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (p.length < 2) return -1;
             try {
                 long busy = Long.parseLong(p[0]), total = Long.parseLong(p[1]);
-                int out = -1;
-                if (gpuBusyPrev >= 0 && total > gpuTotalPrev) {
-                    long db = busy - gpuBusyPrev, dt = total - gpuTotalPrev;
-                    if (dt > 0 && db >= 0 && db <= dt) out = clampPct(100f * db / dt);
-                }
-                gpuBusyPrev = busy;
-                gpuTotalPrev = total;
-                return out;
+                // KGSL gpubusy reports the driver's most recently completed
+                // busy/total measurement window. The kernel periodically copies
+                // the counters to *_old and resets the accumulators, so these
+                // are NOT monotonic lifetime counters: do not subtract samples.
+                if (busy < 0 || total <= 0) return -1;
+                return clampPct(100f * busy / total);
             } catch (NumberFormatException e) { return -1; }
         }
         int value = parsePercentSmart(raw);
