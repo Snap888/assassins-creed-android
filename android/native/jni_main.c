@@ -110,10 +110,12 @@ JNIEXPORT void JNICALL Java_ch_plum_acrecomp_MainActivity_nativeStart(JNIEnv *en
         if (cf) {
             fprintf(cf, "d3d9.samplerAnisotropy = 16\n");
             fprintf(cf, "d3d9.maxAvailableMemory = %d\n", g_dxvk_vram_mb);
-            if (g_ram_mb > 0 && g_ram_mb <= 6656) {
-                fprintf(cf, "d3d9.evictManagedOnUnlock = True\n");
+            /* Do not evict D3DPOOL_MANAGED resources on Unlock. The game expects
+             * managed textures to remain resident/reloadable after CPU upload; evicting
+             * them here can leave valid D3D9 texture objects sampling undefined/blank
+             * contents on Android UMA devices. Keep only the low-RAM compiler limit. */
+            if (g_ram_mb > 0 && g_ram_mb <= 6656)
                 fprintf(cf, "dxvk.numCompilerThreads = 2\n");
-            }
             fclose(cf);
             setenv("DXVK_CONFIG_FILE", cp, 1);
         }
