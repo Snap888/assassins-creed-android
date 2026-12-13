@@ -98,4 +98,7 @@
     <string name="save_import_failed">Error al importar la partida: %1$s</string>
     <string name="save_export_failed">Error al exportar la partida: %1$s</string>
     <string name="save_picker_failed">Selector de carpetas no disponible: %1$s</string>
+    <string name="save_overwrite_title">¿Sobrescribir los archivos de guardado existentes?</string>
+    <string name="save_overwrite_message">Ya existen archivos con este nombre en la carpeta seleccionada. ¿Reemplazar ambos archivos?</string>
+    <string name="save_overwrite">SOBRESCRIBIR</string>
 </resources>
