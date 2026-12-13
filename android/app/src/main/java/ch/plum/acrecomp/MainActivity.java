@@ -67,7 +67,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     static native long[] nativeJitStats();
     static native int nativeClearJitCache(String dir);
 
-    private TextView status, log;
+    private TextView status, log, fpsHud, gameMenuButton;
+    private int hudLastPresent;
+    private long hudLastTime;
     private SurfaceView gameView;
     Surface surfaceHolderSurface() { return gameView != null ? gameView.getHolder().getSurface() : null; }
     private View overlay;
@@ -173,6 +175,37 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         });
         touchPad.setVisibility(View.GONE);
         frame.addView(touchPad, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        // Lightweight in-game performance HUD and menu. FPS is measured from actual native presents.
+        fpsHud = new TextView(this);
+        fpsHud.setTextColor(Color.WHITE);
+        fpsHud.setTextSize(12);
+        fpsHud.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        fpsHud.setBackgroundColor(Color.argb(115, 0, 0, 0));
+        fpsHud.setPadding(10, 6, 10, 6);
+        fpsHud.setVisibility(View.GONE);
+        FrameLayout.LayoutParams fpsLp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
+        fpsLp.setMargins(12, 12, 0, 0);
+        frame.addView(fpsHud, fpsLp);
+        gameMenuButton = new TextView(this);
+        gameMenuButton.setText(S.t(R.string.hud_menu));
+        gameMenuButton.setTextColor(Color.WHITE);
+        gameMenuButton.setTextSize(13);
+        gameMenuButton.setTypeface(Typeface.DEFAULT_BOLD);
+        gameMenuButton.setBackgroundColor(Color.argb(150, 18, 24, 34));
+        gameMenuButton.setPadding(18, 12, 18, 12);
+        gameMenuButton.setVisibility(View.GONE);
+        gameMenuButton.setOnClickListener(v -> {
+            if (touchPad.isEditMode()) {
+                touchPad.setEditMode(false);
+                gameMenuButton.setText(S.t(R.string.hud_menu));
+                touchPad.setVisibility(Launcher.get(prefs, "touch").equals("off") ? View.GONE : View.VISIBLE);
+                return;
+            }
+            showInGameMenu();
+        });
+        FrameLayout.LayoutParams menuLp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
+        menuLp.setMargins(0, 12, 12, 0);
+        frame.addView(gameMenuButton, menuLp);
         // Soft keyboard for the game's text fields (profile name): a small button top-right.
         textSink = new TextSink(this, (vk, down) -> nativeKey(vk, down));
         frame.addView(textSink, new FrameLayout.LayoutParams(1, 1));
@@ -235,6 +268,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             @Override public void onLanguageChanged(String lang) {
                 S.apply(MainActivity.this, lang);
                 touchPad.refreshLabels();
+                if (gameMenuButton != null && !touchPad.isEditMode()) gameMenuButton.setText(S.t(R.string.hud_menu));
                 launcher.refreshTexts();
                 refreshLauncher();
             }
@@ -592,6 +626,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         started = true;
         launcher.root.setVisibility(View.GONE);
         kbdButton.setVisibility(View.VISIBLE);
+        fpsHud.setVisibility(View.VISIBLE);
+        gameMenuButton.setVisibility(View.VISIBLE);
+        hudLastPresent = nativePresentCount(); hudLastTime = SystemClock.elapsedRealtime();
         overlay.setVisibility(View.VISIBLE);
         overlayPinned = overlayPinned || "1".equals(Launcher.get(prefs, "log"));
         // settings of the start screen; an "env" extra given at launch takes precedence
@@ -643,6 +680,13 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     }
                 }
                 if (s != null && !s.isEmpty()) status.setText(s);
+                long now = SystemClock.elapsedRealtime();
+                int presents = nativePresentCount();
+                if (hudLastTime > 0 && now > hudLastTime) {
+                    float fps = Math.max(0, presents - hudLastPresent) * 1000f / (now - hudLastTime);
+                    fpsHud.setText(String.format(java.util.Locale.US, "FPS %.1f", fps));
+                }
+                hudLastPresent = presents; hudLastTime = now;
                 boolean stopped = s != null && (s.startsWith("Stopped") || s.startsWith("signal") || s.startsWith("Guest entry returned"));
                 boolean show = overlayPinned || stopped || nativePresentCount() == 0;
                 overlay.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -650,6 +694,32 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             }
             poll();
         }, 300);
+    }
+
+    private void showInGameMenu() {
+        final String[] actions = { S.t(R.string.control_editor), S.t(R.string.exit_game) };
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(S.t(R.string.hud_menu))
+                .setItems(actions, (dialog, which) -> {
+                    if (which == 0) {
+                        touchPad.setVisibility(View.VISIBLE);
+                        touchPad.setEditMode(true);
+                        gameMenuButton.setText(S.t(R.string.control_editor_done));
+                        new android.app.AlertDialog.Builder(this)
+                                .setMessage(S.t(R.string.control_editor_hint))
+                                .setPositiveButton(S.t(R.string.control_editor_done), (d, w) -> { })
+                                .show();
+                    } else if (which == 1) {
+                        new android.app.AlertDialog.Builder(this)
+                                .setMessage(S.t(R.string.exit_game_confirm))
+                                .setNegativeButton(S.t(R.string.btn_cancel), null)
+                                .setPositiveButton(S.t(R.string.exit_game), (d, w) -> {
+                                    nativePause(true);
+                                    finishAndRemoveTask();
+                                    android.os.Process.killProcess(android.os.Process.myPid());
+                                }).show();
+                    }
+                }).show();
     }
 
     private String readSmallText(File f) {
