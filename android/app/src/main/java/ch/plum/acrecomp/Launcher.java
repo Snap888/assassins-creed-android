@@ -29,6 +29,8 @@ final class Launcher {
         void play();
         void importFolder();
         void importZip();
+        void importSaves();
+        void exportSaves();
         void cancelImport();
         void onLanguageChanged(String lang);
         void clearJitCache();
@@ -203,9 +205,24 @@ final class Launcher {
         play.setAlpha(ready ? 1f : 0.35f);
         panel.addView(play);
         panel.addView(button(S.t(ready ? R.string.btn_reimport : R.string.btn_import), !ready, x -> showImport()));
+        panel.addView(button(S.t(R.string.btn_saves), false, x -> showSaves()));
         panel.addView(button(S.t(R.string.btn_settings), false, x -> showSettings()));
         panel.addView(button(S.t(R.string.btn_quit), false, x -> act.quit()));
         panel.getChildAt(ready ? 0 : 1).requestFocus();
+    }
+
+    void showSaves() {
+        leave();
+        page = "saves";
+        panel.removeAllViews();
+        TextView info = text(S.t(R.string.saves_info), 13, DIM, false);
+        info.setPadding(dp(4), 0, dp(4), dp(10));
+        panel.addView(info);
+        View imp = button(S.t(R.string.btn_import_saves), true, x -> act.importSaves());
+        panel.addView(imp);
+        panel.addView(button(S.t(R.string.btn_export_saves), false, x -> act.exportSaves()));
+        panel.addView(button(S.t(R.string.btn_back), false, x -> showMain()));
+        imp.requestFocus();
     }
 
     void showImport() {
@@ -247,6 +264,7 @@ final class Launcher {
         switch (page) {
             case "settings": showSettings(); break;
             case "import": showImport(); break;
+            case "saves": showSaves(); break;
             default: showMain();
         }
     }
