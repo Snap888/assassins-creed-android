@@ -85,4 +85,17 @@
     <string name="touch_editor_opacity">Opacità</string>
     <string name="touch_editor_settings">Impostazioni elemento</string>
     <string name="touch_editor_hint">Trascina i pulsanti per spostarli. Seleziona un pulsante e tocca ⚙️ per modificarne azione, dimensione, opacità o modalità pressione/interruttore. ＋ aggiunge, 🗑️ elimina.</string>
+    <string name="btn_saves">IMPORTA / ESPORTA SALVATAGGI</string>
+    <string name="saves_info">Ogni salvataggio è composto da due file con lo stesso nome: .sav e .hdr. Per importare scegli una cartella che contenga entrambi; per esportare scegli uno slot locale.</string>
+    <string name="btn_import_saves">IMPORTA SALVATAGGI DA CARTELLA</string>
+    <string name="btn_export_saves">ESPORTA SALVATAGGI IN CARTELLA</string>
+    <string name="save_choose_pair">Scegli slot di salvataggio</string>
+    <string name="save_pair_incomplete">Alcuni salvataggi sono incompleti. Ogni slot deve contenere entrambi i file .sav e .hdr con lo stesso nome. File mancanti:</string>
+    <string name="save_warning_title">Coppia di salvataggio incompleta</string>
+    <string name="save_pair_not_found">Nessuna coppia completa .sav + .hdr trovata.</string>
+    <string name="save_imported">Salvataggio importato: %1$s</string>
+    <string name="save_exported">Salvataggio esportato: %1$s</string>
+    <string name="save_import_failed">Importazione salvataggio non riuscita: %1$s</string>
+    <string name="save_export_failed">Esportazione salvataggio non riuscita: %1$s</string>
+    <string name="save_picker_failed">Selettore cartelle non disponibile: %1$s</string>
 </resources>
