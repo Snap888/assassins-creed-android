@@ -62,4 +62,10 @@
     <string name="imp_done">"Spieldaten importiert: %1$d Dateien, %2$.1f GB."</string>
     <string name="touch_high">"HOCH"</string>
     <string name="touch_lock">"ZIEL"</string>
+    <string name="hud_menu">MENÜ</string>
+    <string name="control_editor">TOUCH-STEUERUNG BEARBEITEN</string>
+    <string name="control_editor_hint">Ziehe die Bildschirmtasten an die gewünschte Position. Tippe auf Fertig zum Speichern.</string>
+    <string name="control_editor_done">FERTIG</string>
+    <string name="exit_game">SPIEL BEENDEN</string>
+    <string name="exit_game_confirm">Assassin's Creed beenden?</string>
 </resources>
