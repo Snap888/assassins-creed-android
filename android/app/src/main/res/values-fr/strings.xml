@@ -84,4 +84,5 @@
     <string name="touch_editor_size">Taille de l’élément</string>
     <string name="touch_editor_opacity">Opacité</string>
     <string name="touch_editor_settings">Paramètres de l’élément</string>
+    <string name="touch_editor_hint">Faites glisser les boutons pour les déplacer. Sélectionnez un bouton puis touchez ⚙️ pour modifier son action, sa taille, son opacité ou le mode maintenir/basculer. ＋ ajoute, 🗑️ supprime.</string>
 </resources>
