@@ -87,4 +87,17 @@
     <string name="touch_editor_opacity">Opacity</string>
     <string name="touch_editor_settings">Control settings</string>
     <string name="touch_editor_hint">Drag buttons to move them. Select a button, then use ⚙️ to change its action, size, opacity or hold/toggle behavior. Use ＋ to add and 🗑️ to remove.</string>
+    <string name="btn_saves">IMPORT / EXPORT SAVES</string>
+    <string name="saves_info">Save slots consist of two files with the same name: .sav and .hdr. Select a folder containing both files for import, or choose a local save slot to export.</string>
+    <string name="btn_import_saves">IMPORT SAVES FROM FOLDER</string>
+    <string name="btn_export_saves">EXPORT SAVES TO FOLDER</string>
+    <string name="save_choose_pair">Choose save slot</string>
+    <string name="save_pair_incomplete">Some save slots are incomplete. Each slot must contain both .sav and .hdr files with the same base name. Missing files:</string>
+    <string name="save_warning_title">Incomplete save pair</string>
+    <string name="save_pair_not_found">No complete .sav + .hdr save pair was found.</string>
+    <string name="save_imported">Save slot imported: %1$s</string>
+    <string name="save_exported">Save slot exported: %1$s</string>
+    <string name="save_import_failed">Save import failed: %1$s</string>
+    <string name="save_export_failed">Save export failed: %1$s</string>
+    <string name="save_picker_failed">Folder picker unavailable: %1$s</string>
 </resources>
