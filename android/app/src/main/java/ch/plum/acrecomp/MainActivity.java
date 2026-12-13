@@ -791,7 +791,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         started = true;
         launcher.root.setVisibility(View.GONE);
         kbdButton.setVisibility(View.VISIBLE);
-        fpsHud.setVisibility(View.VISIBLE);
+        fpsHud.setVisibility("1".equals(Launcher.get(prefs, "fps_hud")) ? View.VISIBLE : View.GONE);
         gameMenuButton.setVisibility(View.VISIBLE);
         padToggleButton.setVisibility(View.VISIBLE);
         kbdButton.setVisibility(View.VISIBLE);
