@@ -98,4 +98,7 @@
     <string name="save_import_failed">Import des Spielstands fehlgeschlagen: %1$s</string>
     <string name="save_export_failed">Export des Spielstands fehlgeschlagen: %1$s</string>
     <string name="save_picker_failed">Ordnerauswahl nicht verfügbar: %1$s</string>
+    <string name="save_overwrite_title">Vorhandene Speicherdateien überschreiben?</string>
+    <string name="save_overwrite_message">Dateien mit diesem Namen sind bereits im ausgewählten Ordner vorhanden. Beide Dateien ersetzen?</string>
+    <string name="save_overwrite">ÜBERSCHREIBEN</string>
 </resources>
