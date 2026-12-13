@@ -85,4 +85,17 @@
     <string name="touch_editor_opacity">Прозрачность</string>
     <string name="touch_editor_settings">Настройки элемента</string>
     <string name="touch_editor_hint">Перетаскивайте кнопки, чтобы перемещать их. Выберите кнопку и нажмите ⚙️, чтобы изменить действие, размер, прозрачность или режим удержания/переключения. ＋ добавляет, 🗑️ удаляет.</string>
+    <string name="btn_saves">ИМПОРТ / ЭКСПОРТ СОХРАНЕНИЙ</string>
+    <string name="saves_info">Каждый слот сохранения состоит из двух файлов с одинаковым именем: .sav и .hdr. Для импорта выберите папку с обоими файлами, для экспорта — нужный слот.</string>
+    <string name="btn_import_saves">ИМПОРТ СОХРАНЕНИЙ ИЗ ПАПКИ</string>
+    <string name="btn_export_saves">ЭКСПОРТ СОХРАНЕНИЙ В ПАПКУ</string>
+    <string name="save_choose_pair">Выберите слот сохранения</string>
+    <string name="save_pair_incomplete">Обнаружены неполные сохранения. Для каждого слота должны присутствовать оба файла .sav и .hdr с одинаковым именем. Отсутствующие файлы:</string>
+    <string name="save_warning_title">Неполная пара файлов сохранения</string>
+    <string name="save_pair_not_found">Не найдена полная пара файлов сохранения .sav + .hdr.</string>
+    <string name="save_imported">Сохранение импортировано: %1$s</string>
+    <string name="save_exported">Сохранение экспортировано: %1$s</string>
+    <string name="save_import_failed">Ошибка импорта сохранения: %1$s</string>
+    <string name="save_export_failed">Ошибка экспорта сохранения: %1$s</string>
+    <string name="save_picker_failed">Не удалось открыть выбор папки: %1$s</string>
 </resources>
