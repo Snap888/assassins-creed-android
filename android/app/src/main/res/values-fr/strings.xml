@@ -67,5 +67,5 @@
     <string name="control_editor_hint">Faites glisser les boutons pour les repositionner. Appuyez sur Terminé pour enregistrer.</string>
     <string name="control_editor_done">TERMINÉ</string>
     <string name="exit_game">QUITTER LE JEU</string>
-    <string name="exit_game_confirm">Quitter Assassin\\'s Creed ?</string>
+    <string name="exit_game_confirm">Quitter Assassin\'s Creed ?</string>
 </resources>
