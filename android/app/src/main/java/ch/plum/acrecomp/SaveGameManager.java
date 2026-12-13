@@ -116,6 +116,8 @@ final class SaveGameManager {
     }
 
     static void exportPair(ContentResolver cr, Uri tree, Pair pair, File source) throws IOException {
+        File sourceSav = new File(source, pair.savName), sourceHdr = new File(source, pair.hdrName);
+        if (!sourceSav.isFile() || !sourceHdr.isFile()) throw new IOException("Local save pair is incomplete");
         String treeId = DocumentsContract.getTreeDocumentId(tree);
         Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, treeId);
         Map<String, String> existing = new LinkedHashMap<>();
@@ -138,16 +140,18 @@ final class SaveGameManager {
                     DocumentsContract.buildDocumentUriUsingTree(tree, existing.get(hdrKey)));
         } catch (Exception e) { throw new IOException("Cannot replace existing save pair", e); }
 
-        Uri savUri = null;
+        Uri savUri = null, hdrUri = null;
         try {
-            savUri = DocumentsContract.createDocument(cr, tree, "application/octet-stream", pair.savName);
+            Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, treeId);
+            savUri = DocumentsContract.createDocument(cr, parent, "application/octet-stream", pair.savName);
             if (savUri == null) throw new IOException("Cannot create " + pair.savName);
-            Uri hdrUri = DocumentsContract.createDocument(cr, tree, "application/octet-stream", pair.hdrName);
+            hdrUri = DocumentsContract.createDocument(cr, parent, "application/octet-stream", pair.hdrName);
             if (hdrUri == null) throw new IOException("Cannot create " + pair.hdrName);
-            copy(new FileInputStream(new File(source, pair.savName)), cr.openOutputStream(savUri, "wt"));
-            copy(new FileInputStream(new File(source, pair.hdrName)), cr.openOutputStream(hdrUri, "wt"));
+            copy(new FileInputStream(sourceSav), cr.openOutputStream(savUri, "wt"));
+            copy(new FileInputStream(sourceHdr), cr.openOutputStream(hdrUri, "wt"));
         } catch (Exception e) {
             if (savUri != null) try { DocumentsContract.deleteDocument(cr, savUri); } catch (Exception ignored) { }
+            if (hdrUri != null) try { DocumentsContract.deleteDocument(cr, hdrUri); } catch (Exception ignored) { }
             if (e instanceof IOException) throw (IOException) e;
             throw new IOException(e);
         }
