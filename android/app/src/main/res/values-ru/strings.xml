@@ -98,4 +98,7 @@
     <string name="save_import_failed">Ошибка импорта сохранения: %1$s</string>
     <string name="save_export_failed">Ошибка экспорта сохранения: %1$s</string>
     <string name="save_picker_failed">Не удалось открыть выбор папки: %1$s</string>
+    <string name="save_overwrite_title">Перезаписать существующие файлы сохранения?</string>
+    <string name="save_overwrite_message">В выбранной папке уже есть файлы с таким именем. Заменить оба файла?</string>
+    <string name="save_overwrite">ПЕРЕЗАПИСАТЬ</string>
 </resources>
