@@ -219,7 +219,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         gameMenuButton.setOnClickListener(v -> showInGameMenu());
         topTools.addView(gameMenuButton);
         editorHelpButton = editorTool("?", topTools, v -> showTouchEditorHelp());
-        editorHelpButton.setContentDescription(R.string.touch_editor_title);
+        editorHelpButton.setContentDescription(getString(R.string.touch_editor_title));
         editorSettingsButton = editorTool("⚙️", topTools, v -> showSelectedElementSettings());
         editorDeleteButton = editorTool("🗑️", topTools, v -> {
             if (!touchPad.removeSelected()) android.widget.Toast.makeText(this, R.string.touch_editor_select_delete, android.widget.Toast.LENGTH_SHORT).show();
