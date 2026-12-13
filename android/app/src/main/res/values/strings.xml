@@ -86,4 +86,5 @@
     <string name="touch_editor_size">Element size</string>
     <string name="touch_editor_opacity">Opacity</string>
     <string name="touch_editor_settings">Control settings</string>
+    <string name="touch_editor_hint">Drag buttons to move them. Select a button, then use ⚙️ to change its action, size, opacity or hold/toggle behavior. Use ＋ to add and 🗑️ to remove.</string>
 </resources>
