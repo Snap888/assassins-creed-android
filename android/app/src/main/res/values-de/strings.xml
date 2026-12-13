@@ -45,6 +45,8 @@
     <string name="set_touch_vals">"automatisch (ohne Controller)|immer|aus"</string>
     <string name="set_log">"Protokoll beim Start"</string>
     <string name="set_log_vals">"aus|anzeigen"</string>
+    <string name="set_fps_hud">FPS-HUD</string>
+    <string name="set_fps_hud_vals">aus|ein</string>
     <string name="settings_note">"Die Sprache gilt für den Startbildschirm sowie Texte und Untertitel im Spiel. Sprachausgabe: die in deiner Installation enthaltene (GOG DE: Deutsch). Grafik, Ton und Steuerung stellst du im Spiel ein (Hauptmenü → Optionen)."</string>
     <string name="need_game">"Für dieses Spiel brauchst du deine eigene PC-Version von Assassin\'s Creed (GOG, Director\'s Cut 1.02). Die App enthält keine Spieldaten: importiere den Spielordner einmal, danach startet das Spiel direkt von hier."</string>
     <string name="checking">"Wird geprüft …"</string>
