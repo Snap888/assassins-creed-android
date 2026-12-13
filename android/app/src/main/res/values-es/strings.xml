@@ -62,4 +62,10 @@
     <string name="log_copied">"Últimas 100 líneas copiadas al portapapeles."</string>
     <string name="log_exported">"Registro exportado para GitHub (%1$d KB)."</string>
     <string name="log_export_failed">"Error al exportar el registro: %1$s"</string>
+    <string name="hud_menu">MENÚ</string>
+    <string name="control_editor">EDITAR CONTROLES TÁCTILES</string>
+    <string name="control_editor_hint">Arrastra los botones para cambiar su posición. Pulsa Listo para guardar.</string>
+    <string name="control_editor_done">LISTO</string>
+    <string name="exit_game">SALIR DEL JUEGO</string>
+    <string name="exit_game_confirm">¿Salir de Assassin's Creed?</string>
 </resources>
