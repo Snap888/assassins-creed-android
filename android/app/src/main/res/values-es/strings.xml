@@ -85,4 +85,17 @@
     <string name="touch_editor_opacity">Opacidad</string>
     <string name="touch_editor_settings">Ajustes del elemento</string>
     <string name="touch_editor_hint">Arrastra los botones para moverlos. Selecciona uno y pulsa ⚙️ para cambiar su acción, tamaño, opacidad o modo mantener/alternar. ＋ añade y 🗑️ elimina.</string>
+    <string name="btn_saves">IMPORTAR / EXPORTAR PARTIDAS</string>
+    <string name="saves_info">Cada partida consta de dos archivos con el mismo nombre: .sav y .hdr. Para importar, elige una carpeta que contenga ambos archivos; para exportar, selecciona una partida local.</string>
+    <string name="btn_import_saves">IMPORTAR PARTIDAS DESDE CARPETA</string>
+    <string name="btn_export_saves">EXPORTAR PARTIDAS A CARPETA</string>
+    <string name="save_choose_pair">Elegir partida</string>
+    <string name="save_pair_incomplete">Hay partidas incompletas. Cada partida debe contener los archivos .sav y .hdr con el mismo nombre base. Archivos que faltan:</string>
+    <string name="save_warning_title">Pareja de archivos incompleta</string>
+    <string name="save_pair_not_found">No se encontró ninguna pareja completa .sav + .hdr.</string>
+    <string name="save_imported">Partida importada: %1$s</string>
+    <string name="save_exported">Partida exportada: %1$s</string>
+    <string name="save_import_failed">Error al importar la partida: %1$s</string>
+    <string name="save_export_failed">Error al exportar la partida: %1$s</string>
+    <string name="save_picker_failed">Selector de carpetas no disponible: %1$s</string>
 </resources>
