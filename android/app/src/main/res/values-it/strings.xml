@@ -84,4 +84,5 @@
     <string name="touch_editor_size">Dimensione elemento</string>
     <string name="touch_editor_opacity">Opacità</string>
     <string name="touch_editor_settings">Impostazioni elemento</string>
+    <string name="touch_editor_hint">Trascina i pulsanti per spostarli. Seleziona un pulsante e tocca ⚙️ per modificarne azione, dimensione, opacità o modalità pressione/interruttore. ＋ aggiunge, 🗑️ elimina.</string>
 </resources>
