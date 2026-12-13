@@ -169,7 +169,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             }
             @Override public void onKey(int vk, boolean down) { nativeKey(vk, down); }
             @Override public void onCameraMouse(float dx, float dy) {
-                if (started) nativeMouse(touchX, touchY, 0, 0);
+                if (!started || touchPad.getWidth() <= 0 || touchPad.getHeight() <= 0) return;
+                touchX = Math.max(0f, Math.min(1f, touchX + dx / touchPad.getWidth()));
+                touchY = Math.max(0f, Math.min(1f, touchY + dy / touchPad.getHeight()));
+                nativeMouse(touchX, touchY, 0, 0);
             }
         });
         touchPad.setTapListener((nx, ny) -> {
@@ -729,7 +732,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             touchPad.setVisibility(View.VISIBLE);
             touchPad.setEditMode(true);
             setEditorToolsVisible(true);
-            if (editControlsButton != null) editControlsButton.setVisibility(View.GONE);
             return;
         }
         showTouchEditorMenu();
@@ -740,7 +742,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         touchPad.saveLayout();
         touchPad.setEditMode(false);
         setEditorToolsVisible(false);
-        if (editControlsButton != null) editControlsButton.setVisibility(View.VISIBLE);
         if (!editorPadWasVisible) touchPad.setVisibility(View.GONE);
     }
 
