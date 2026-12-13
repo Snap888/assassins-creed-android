@@ -76,7 +76,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private Launcher launcher;
     private SharedPreferences prefs;
     private volatile GameImporter importer;
-    static final int REQ_TREE = 11, REQ_ZIP = 12, REQ_DRIVER = 13, REQ_EXPORT_LOG = 14;
+    private SaveGameManager.Pair pendingSaveExport;
+    static final int REQ_TREE = 11, REQ_ZIP = 12, REQ_DRIVER = 13, REQ_EXPORT_LOG = 14, REQ_SAVE_IMPORT = 15, REQ_SAVE_EXPORT = 16;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private static boolean started;      // the game runs once per process, whatever happens to the activity
     private boolean surfaceReady, startPending, overlayPinned, resumed;
@@ -278,6 +279,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             @Override public void play() { startGame(); }
             @Override public void importFolder() { pickFolder(); }
             @Override public void importZip() { pickZip(); }
+            @Override public void importSaves() { pickSaveImportFolder(); }
+            @Override public void exportSaves() { prepareSaveExport(); }
             @Override public void cancelImport() { GameImporter im = importer; if (im != null) im.cancel(); }
             @Override public void onLanguageChanged(String lang) {
                 S.apply(MainActivity.this, lang);
@@ -514,6 +517,89 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try { startActivityForResult(i, REQ_TREE); } catch (Exception e) { launcher.importFinished(false, S.f(R.string.no_picker, e.getMessage())); }
     }
+    void pickSaveImportFolder() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try { startActivityForResult(i, REQ_SAVE_IMPORT); }
+        catch (Exception e) { launcher.setStatusNotice(S.f(R.string.save_picker_failed, e.getMessage())); }
+    }
+
+    void prepareSaveExport() {
+        new Thread(() -> {
+            try {
+                File dir = SaveGameManager.directory(userDir());
+                SaveGameManager.Scan scan = SaveGameManager.scanLocal(dir);
+                ui.post(() -> {
+                    if (!scan.incomplete.isEmpty()) showIncompleteSaveWarning(scan.incomplete,
+                            () -> chooseSavePair(scan.pairs, pair -> {
+                                pendingSaveExport = pair;
+                                pickSaveExportFolder();
+                            }, false));
+                    else chooseSavePair(scan.pairs, pair -> {
+                        pendingSaveExport = pair;
+                        pickSaveExportFolder();
+                    }, false);
+                });
+            } catch (Exception e) {
+                ui.post(() -> launcher.setStatusNotice(S.f(R.string.save_export_failed, String.valueOf(e.getMessage()))));
+            }
+        }, "save-scan-local").start();
+    }
+
+    void pickSaveExportFolder() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try { startActivityForResult(i, REQ_SAVE_EXPORT); }
+        catch (Exception e) { launcher.setStatusNotice(S.f(R.string.save_picker_failed, e.getMessage())); }
+    }
+
+    private interface SavePairAction { void run(SaveGameManager.Pair pair); }
+
+    private void chooseSavePair(java.util.List<SaveGameManager.Pair> pairs, SavePairAction action, boolean importing) {
+        if (pairs == null || pairs.isEmpty()) {
+            launcher.setStatusNotice(S.t(R.string.save_pair_not_found));
+            launcher.showSaves();
+            return;
+        }
+        if (pairs.size() == 1) { action.run(pairs.get(0)); return; }
+        String[] names = new String[pairs.size()];
+        for (int i = 0; i < pairs.size(); i++) names[i] = pairs.get(i).base;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(S.t(R.string.save_choose_pair))
+                .setItems(names, (dialog, which) -> action.run(pairs.get(which)))
+                .setNegativeButton(android.R.string.cancel, (dialog, which) -> launcher.showSaves())
+                .show();
+    }
+
+    private void showIncompleteSaveWarning(java.util.List<String> incomplete, Runnable next) {
+        StringBuilder message = new StringBuilder(S.t(R.string.save_pair_incomplete));
+        for (String name : incomplete) message.append("\\n• ").append(name);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.save_warning_title)
+                .setMessage(message.toString())
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> next.run())
+                .setNegativeButton(android.R.string.cancel, (dialog, which) -> launcher.showSaves())
+                .show();
+    }
+
+    private void importSelectedSave(Uri tree, SaveGameManager.Pair pair) {
+        new Thread(() -> {
+            try {
+                SaveGameManager.importPair(getContentResolver(), tree, pair, SaveGameManager.directory(userDir()));
+                ui.post(() -> {
+                    launcher.setStatusNotice(S.f(R.string.save_imported, pair.base));
+                    launcher.showSaves();
+                });
+            } catch (Exception e) {
+                ui.post(() -> {
+                    launcher.setStatusNotice(S.f(R.string.save_import_failed, String.valueOf(e.getMessage())));
+                    launcher.showSaves();
+                });
+            }
+        }, "save-import").start();
+    }
+
     void pickZip() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -537,6 +623,48 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_SAVE_IMPORT) {
+            if (res != RESULT_OK || data == null || data.getData() == null) { launcher.showSaves(); return; }
+            Uri tree = data.getData();
+            new Thread(() -> {
+                try {
+                    SaveGameManager.Scan scan = SaveGameManager.scan(getContentResolver(), tree);
+                    ui.post(() -> {
+                        Runnable choose = () -> chooseSavePair(scan.pairs, pair -> importSelectedSave(tree, pair), true);
+                        if (!scan.incomplete.isEmpty()) showIncompleteSaveWarning(scan.incomplete, choose);
+                        else choose.run();
+                    });
+                } catch (Exception e) {
+                    ui.post(() -> {
+                        launcher.setStatusNotice(S.f(R.string.save_import_failed, String.valueOf(e.getMessage())));
+                        launcher.showSaves();
+                    });
+                }
+            }, "save-scan-import").start();
+            return;
+        }
+        if (req == REQ_SAVE_EXPORT) {
+            if (res != RESULT_OK || data == null || data.getData() == null) { launcher.showSaves(); return; }
+            Uri tree = data.getData();
+            SaveGameManager.Pair pair = pendingSaveExport;
+            pendingSaveExport = null;
+            if (pair == null) { launcher.showSaves(); return; }
+            new Thread(() -> {
+                try {
+                    SaveGameManager.exportPair(getContentResolver(), tree, pair, SaveGameManager.directory(userDir()));
+                    ui.post(() -> {
+                        launcher.setStatusNotice(S.f(R.string.save_exported, pair.base));
+                        launcher.showSaves();
+                    });
+                } catch (Exception e) {
+                    ui.post(() -> {
+                        launcher.setStatusNotice(S.f(R.string.save_export_failed, String.valueOf(e.getMessage())));
+                        launcher.showSaves();
+                    });
+                }
+            }, "save-export").start();
+            return;
+        }
         if (req == REQ_EXPORT_LOG) {
             if (res != RESULT_OK || data == null || data.getData() == null) { launcher.showSettings(); return; }
             Uri uri = data.getData();
