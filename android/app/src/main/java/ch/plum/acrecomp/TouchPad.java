@@ -30,7 +30,7 @@ public class TouchPad extends View {
 
     /** A round button: centre and radius as fractions of the view height; x from the right edge when right=true. */
     static final class Btn {
-        String label; final int bit; final boolean right; final float fx, fy, fr; final int color;
+        String label; final int bit; final boolean right; float fx, fy; final float fr; final int color;
         float cx, cy, r; int pointer = -1;
         Btn(String label, int bit, boolean right, float fx, float fy, float fr, int color) {
             this.label = label; this.bit = bit; this.right = right; this.fx = fx; this.fy = fy; this.fr = fr; this.color = color;
@@ -71,10 +71,15 @@ public class TouchPad extends View {
     private boolean highProfile, stickMoved, camMoved;
     private long camLast, stickDownAt, camDownAt;
     private int lastButtons, lastLt, lastRt, lastLx, lastLy, lastRx, lastRy;
+    private boolean editMode;
+    private Btn editingBtn;
+    private int editPointer = -1;
+    private final android.content.SharedPreferences layoutPrefs;
 
     public TouchPad(Context c, Listener l) {
         super(c);
         listener = l;
+        layoutPrefs = c.getSharedPreferences("touch_layout", Context.MODE_PRIVATE);
         ring.setStyle(Paint.Style.STROKE);
         text.setTextAlign(Paint.Align.CENTER);
         text.setTypeface(Typeface.create(Typeface.DEFAULT_BOLD, Typeface.BOLD));
@@ -83,12 +88,30 @@ public class TouchPad extends View {
 
     public void setTapListener(TapListener tl) { tapListener = tl; }
 
+    public boolean isEditMode() { return editMode; }
+
+    public void setEditMode(boolean enabled) {
+        reset();
+        editMode = enabled;
+        editingBtn = null;
+        editPointer = -1;
+        invalidate();
+    }
+
+    private void saveButtonPosition(Btn b) {
+        layoutPrefs.edit().putFloat("btn_" + b.bit + "_x", b.fx).putFloat("btn_" + b.bit + "_y", b.fy).apply();
+    }
+
     private float stickRadius() { return getHeight() * 0.13f; }
     private boolean inStickZone(float x, float y) { return x < getWidth() * 0.40f && y > getHeight() * 0.42f; }
     private boolean inCameraZone(float x, float y) { return x > getWidth() * 0.40f; }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
-        for (Btn b : btns) { b.r = b.fr * h; b.cx = b.right ? w - b.fx * h : b.fx * h; b.cy = b.fy * h; }
+        for (Btn b : btns) {
+            b.fx = layoutPrefs.getFloat("btn_" + b.bit + "_x", b.fx);
+            b.fy = layoutPrefs.getFloat("btn_" + b.bit + "_y", b.fy);
+            b.r = b.fr * h; b.cx = b.right ? w - b.fx * h : b.fx * h; b.cy = b.fy * h;
+        }
         ring.setStrokeWidth(Math.max(2f, h * 0.004f));
     }
 
@@ -99,6 +122,39 @@ public class TouchPad extends View {
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         int act = e.getActionMasked(), idx = e.getActionIndex(), id = e.getPointerId(idx);
+        if (editMode) {
+            if (act == MotionEvent.ACTION_DOWN || act == MotionEvent.ACTION_POINTER_DOWN) {
+                editingBtn = hit(e.getX(idx), e.getY(idx));
+                if (editingBtn != null) {
+                    editPointer = id;
+                    editingBtn.cx = e.getX(idx); editingBtn.cy = e.getY(idx);
+                    invalidate();
+                }
+                return true;
+            }
+            if (act == MotionEvent.ACTION_MOVE && editingBtn != null) {
+                for (int i = 0; i < e.getPointerCount(); i++) if (e.getPointerId(i) == editPointer) {
+                    float h = Math.max(1f, getHeight());
+                    float x = e.getX(i), y = e.getY(i);
+                    editingBtn.fx = editingBtn.right ? (getWidth() - x) / h : x / h;
+                    editingBtn.fy = y / h;
+                    float maxX = Math.max(0.08f, getWidth() / h - 0.08f);
+                    editingBtn.fx = Math.max(0.05f, Math.min(maxX, editingBtn.fx));
+                    editingBtn.fy = Math.max(0.06f, Math.min(0.94f, editingBtn.fy));
+                    editingBtn.cx = editingBtn.right ? getWidth() - editingBtn.fx * h : editingBtn.fx * h;
+                    editingBtn.cy = editingBtn.fy * h;
+                    invalidate();
+                }
+                return true;
+            }
+            if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_POINTER_UP || act == MotionEvent.ACTION_CANCEL) {
+                if (editingBtn != null) saveButtonPosition(editingBtn);
+                editingBtn = null; editPointer = -1;
+                invalidate();
+                return true;
+            }
+            return true;
+        }
         switch (act) {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN: {
@@ -199,6 +255,13 @@ public class TouchPad extends View {
 
     @Override protected void onDraw(Canvas c) {
         float h = getHeight();
+        if (editMode) {
+            fill.setColor(Color.argb(105, 20, 130, 220));
+            c.drawRect(0, 0, getWidth(), getHeight(), fill);
+            text.setColor(Color.WHITE);
+            text.setTextSize(Math.max(18f, h * 0.035f));
+            c.drawText(S.t(R.string.control_editor), getWidth() * 0.5f, h * 0.08f, text);
+        }
         text.setTextSize(h * 0.035f);
         for (Btn b : btns) {
             boolean on = b.pointer >= 0 || (b.bit == RT && highProfile);
