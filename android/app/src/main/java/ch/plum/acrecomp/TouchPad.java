@@ -577,10 +577,6 @@ public class TouchPad extends View {
             text.setTextSize(h * (b.label.length() > 2 ? 0.024f : 0.038f));
             c.drawText(b.label, b.cx, b.cy + text.getTextSize() * 0.36f, text);
         }
-        if (editMode) {
-            text.setColor(Color.WHITE); text.setTextSize(Math.max(14f, h * 0.025f));
-            c.drawText(S.t(R.string.touch_editor_hint), getWidth() * 0.5f, h * 0.06f, text);
-        }
         if (!editMode && stickPointer >= 0) {
             float r = stickRadius();
             fill.setColor(Color.argb(40, 255, 255, 255)); c.drawCircle(stickX0, stickY0, r, fill);
