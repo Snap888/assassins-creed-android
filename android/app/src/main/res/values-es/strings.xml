@@ -67,5 +67,5 @@
     <string name="control_editor_hint">Arrastra los botones para cambiar su posición. Pulsa Listo para guardar.</string>
     <string name="control_editor_done">LISTO</string>
     <string name="exit_game">SALIR DEL JUEGO</string>
-    <string name="exit_game_confirm">¿Salir de Assassin's Creed?</string>
+    <string name="exit_game_confirm">¿Salir de Assassin\\'s Creed?</string>
 </resources>
