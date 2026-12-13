@@ -68,4 +68,20 @@
     <string name="control_editor_done">ГОТОВО</string>
     <string name="exit_game">ВЫЙТИ ИЗ ИГРЫ</string>
     <string name="exit_game_confirm">Выйти из Assassin\'s Creed?</string>
- </resources>
+ 
+    <!-- Full touch-control editor (ported from Far Cry 2 graphic_settings). -->
+    <string name="touch_editor_title">Редактор сенсорного управления</string>
+    <string name="touch_editor_save">Сохранить раскладку</string>
+    <string name="touch_editor_done">Завершить редактирование</string>
+    <string name="touch_editor_saved">Раскладка управления сохранена.</string>
+    <string name="touch_editor_add">Добавить кнопку</string>
+    <string name="touch_editor_limit">Достигнут лимит в 32 элемента.</string>
+    <string name="touch_editor_select_delete">Сначала выберите элемент на экране.</string>
+    <string name="touch_editor_select_size">Сначала выберите элемент на экране.</string>
+    <string name="touch_editor_behavior">Режим кнопки</string>
+    <string name="touch_editor_hold">Удерживать при нажатии</string>
+    <string name="touch_editor_toggle">Переключать нажатием</string>
+    <string name="touch_editor_size">Размер элемента</string>
+    <string name="touch_editor_opacity">Прозрачность</string>
+    <string name="touch_editor_settings">Настройки элемента</string>
+</resources>
