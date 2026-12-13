@@ -98,4 +98,7 @@
     <string name="save_import_failed">Importazione salvataggio non riuscita: %1$s</string>
     <string name="save_export_failed">Esportazione salvataggio non riuscita: %1$s</string>
     <string name="save_picker_failed">Selettore cartelle non disponibile: %1$s</string>
+    <string name="save_overwrite_title">Sovrascrivere i file di salvataggio esistenti?</string>
+    <string name="save_overwrite_message">Nella cartella selezionata esistono già file con questo nome. Sostituire entrambi i file?</string>
+    <string name="save_overwrite">SOVRASCRIVI</string>
 </resources>
