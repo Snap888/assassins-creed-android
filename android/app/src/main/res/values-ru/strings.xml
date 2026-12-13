@@ -45,6 +45,8 @@
     <string name="set_touch_vals">"автоматически (без геймпада)|всегда|выключено"</string>
     <string name="set_log">"Показывать лог при запуске"</string>
     <string name="set_log_vals">"выкл.|показать"</string>
+    <string name="set_fps_hud">FPS HUD</string>
+    <string name="set_fps_hud_vals">выключен|включён</string>
     <string name="settings_note">"Русский язык применяется к лаунчеру. Игровые тексты и субтитры пока используют язык, поддерживаемый оригинальной версией игры. Озвучка берётся из вашей установки."</string>
     <string name="need_game">"Для игры нужна ваша собственная PC-версия Assassin's Creed (GOG, Director's Cut 1.02). Приложение не содержит игровых данных: импортируйте папку один раз, после чего запускайте игру отсюда."</string>
     <string name="checking">"Проверка …"</string>
