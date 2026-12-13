@@ -98,4 +98,7 @@
     <string name="save_import_failed">Échec de l’importation : %1$s</string>
     <string name="save_export_failed">Échec de l’exportation : %1$s</string>
     <string name="save_picker_failed">Sélecteur de dossier indisponible : %1$s</string>
+    <string name="save_overwrite_title">Remplacer les fichiers de sauvegarde existants ?</string>
+    <string name="save_overwrite_message">Des fichiers portant ce nom existent déjà dans le dossier choisi. Remplacer les deux fichiers ?</string>
+    <string name="save_overwrite">REMPLACER</string>
 </resources>
