@@ -62,4 +62,10 @@
     <string name="log_copied">"100 dernières lignes copiées dans le presse-papiers."</string>
     <string name="log_exported">"Journal exporté pour GitHub (%1$d Ko)."</string>
     <string name="log_export_failed">"Échec de l\'exportation du journal : %1$s"</string>
+    <string name="hud_menu">MENU</string>
+    <string name="control_editor">MODIFIER LES COMMANDES TACTILES</string>
+    <string name="control_editor_hint">Faites glisser les boutons pour les repositionner. Appuyez sur Terminé pour enregistrer.</string>
+    <string name="control_editor_done">TERMINÉ</string>
+    <string name="exit_game">QUITTER LE JEU</string>
+    <string name="exit_game_confirm">Quitter Assassin's Creed ?</string>
 </resources>
