@@ -198,7 +198,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (touchPad.isEditMode()) {
                 touchPad.setEditMode(false);
                 gameMenuButton.setText(S.t(R.string.hud_menu));
-                touchPad.setVisibility(Launcher.get(prefs, "touch").equals("off") ? View.GONE : View.VISIBLE);
+                updateTouchPad();
                 return;
             }
             showInGameMenu();
@@ -216,7 +216,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         kbdButton.setPadding(28, 12, 28, 12);
         kbdButton.setOnClickListener(v -> textSink.toggle());
         kbdButton.setVisibility(View.GONE);
-        frame.addView(kbdButton, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
+        frame.addView(kbdButton, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END));
         current = this;
         ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(
                 new android.hardware.input.InputManager.InputDeviceListener() {
@@ -639,7 +639,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         // (avoids FIFO half-rate quantization), FIFO (1) on stock Qualcomm Adreno 830 / System driver.
         requestRefreshRate(surfaceHolderSurface());
         if (thermalCapFps > 0) nativeSetMaxFps(thermalCapFps);
-        if (!envs.contains(";AC_LANGUAGE=")) nativeSetEnv("AC_LANGUAGE", Launcher.get(prefs, "lang"));
+        if (!envs.contains(";AC_LANGUAGE=")) nativeSetEnv("AC_LANGUAGE", "Russian".equals(Launcher.get(prefs, "lang")) ? "English" : Launcher.get(prefs, "lang"));
         if (!envs.contains(";AC_VK_DRIVER=") && !envs.contains(";AC_VK_DRIVER_DIR=")) {
             VulkanDriverManager.CustomDriver cd = VulkanDriverManager.findSelected(this, prefs);
             if (cd != null) {
