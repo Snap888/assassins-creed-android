@@ -85,4 +85,17 @@
     <string name="touch_editor_opacity">Opacité</string>
     <string name="touch_editor_settings">Paramètres de l’élément</string>
     <string name="touch_editor_hint">Faites glisser les boutons pour les déplacer. Sélectionnez un bouton puis touchez ⚙️ pour modifier son action, sa taille, son opacité ou le mode maintenir/basculer. ＋ ajoute, 🗑️ supprime.</string>
+    <string name="btn_saves">IMPORTER / EXPORTER LES SAUVEGARDES</string>
+    <string name="saves_info">Chaque sauvegarde comprend deux fichiers portant le même nom : .sav et .hdr. Pour importer, choisissez un dossier contenant les deux fichiers ; pour exporter, choisissez un emplacement de sauvegarde.</string>
+    <string name="btn_import_saves">IMPORTER DEPUIS UN DOSSIER</string>
+    <string name="btn_export_saves">EXPORTER VERS UN DOSSIER</string>
+    <string name="save_choose_pair">Choisir une sauvegarde</string>
+    <string name="save_pair_incomplete">Certaines sauvegardes sont incomplètes. Chaque sauvegarde doit contenir les fichiers .sav et .hdr portant le même nom. Fichiers manquants :</string>
+    <string name="save_warning_title">Paire de sauvegarde incomplète</string>
+    <string name="save_pair_not_found">Aucune paire complète .sav + .hdr n’a été trouvée.</string>
+    <string name="save_imported">Sauvegarde importée : %1$s</string>
+    <string name="save_exported">Sauvegarde exportée : %1$s</string>
+    <string name="save_import_failed">Échec de l’importation : %1$s</string>
+    <string name="save_export_failed">Échec de l’exportation : %1$s</string>
+    <string name="save_picker_failed">Sélecteur de dossier indisponible : %1$s</string>
 </resources>
