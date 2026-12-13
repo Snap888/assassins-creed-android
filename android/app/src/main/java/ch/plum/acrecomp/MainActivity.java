@@ -732,6 +732,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             touchPad.setVisibility(View.VISIBLE);
             touchPad.setEditMode(true);
             setEditorToolsVisible(true);
+            if (gameMenuButton != null) gameMenuButton.setVisibility(View.GONE);
+            if (padToggleButton != null) padToggleButton.setVisibility(View.GONE);
             return;
         }
         showTouchEditorMenu();
@@ -743,6 +745,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         touchPad.setEditMode(false);
         setEditorToolsVisible(false);
         if (!editorPadWasVisible) touchPad.setVisibility(View.GONE);
+        if (gameMenuButton != null) gameMenuButton.setVisibility(started ? View.VISIBLE : View.GONE);
+        if (padToggleButton != null) padToggleButton.setVisibility(started ? View.VISIBLE : View.GONE);
+        updateTouchPad();
     }
 
     private void showTouchEditorMenu() {
