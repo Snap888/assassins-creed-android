@@ -36,6 +36,8 @@
     <string name="set_touch_vals">"automatique (sans manette)|toujours|désactivées"</string>
     <string name="set_log">"Journal au démarrage"</string>
     <string name="set_log_vals">"désactivé|afficher"</string>
+    <string name="set_fps_hud">HUD FPS</string>
+    <string name="set_fps_hud_vals">désactivé|activé</string>
     <string name="settings_note">"La langue s\'applique à l\'écran d\'accueil ainsi qu\'aux textes et sous-titres du jeu. Les voix proviennent de votre installation (GOG DE : allemand). Graphismes, son et commandes se règlent dans le jeu (Menu principal → Options)."</string>
     <string name="need_game">"Vous avez besoin de votre propre version PC d\'Assassin\'s Creed (GOG, Director\'s Cut 1.02). L\'application ne contient aucune donnée du jeu : importez le dossier une fois, puis lancez le jeu directement ici."</string>
     <string name="checking">"Vérification …"</string>
