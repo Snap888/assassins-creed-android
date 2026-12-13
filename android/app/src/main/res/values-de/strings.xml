@@ -85,4 +85,17 @@
     <string name="touch_editor_opacity">Deckkraft</string>
     <string name="touch_editor_settings">Elementeinstellungen</string>
     <string name="touch_editor_hint">Ziehe die Tasten zum Verschieben. Wähle eine Taste und tippe auf ⚙️, um Aktion, Größe, Deckkraft oder Halten/Umschalten zu ändern. ＋ fügt hinzu, 🗑️ entfernt.</string>
+    <string name="btn_saves">SPIELSTÄNDE IMPORTIEREN / EXPORTIEREN</string>
+    <string name="saves_info">Jeder Spielstand besteht aus zwei Dateien mit demselben Namen: .sav und .hdr. Wähle zum Importieren einen Ordner mit beiden Dateien oder zum Exportieren einen lokalen Spielstand.</string>
+    <string name="btn_import_saves">SPIELSTÄNDE AUS ORDNER IMPORTIEREN</string>
+    <string name="btn_export_saves">SPIELSTÄNDE IN ORDNER EXPORTIEREN</string>
+    <string name="save_choose_pair">Spielstand auswählen</string>
+    <string name="save_pair_incomplete">Einige Spielstände sind unvollständig. Jeder Spielstand benötigt .sav und .hdr mit demselben Basisnamen. Fehlende Dateien:</string>
+    <string name="save_warning_title">Unvollständiges Speicherdateipaar</string>
+    <string name="save_pair_not_found">Kein vollständiges .sav- und .hdr-Paar gefunden.</string>
+    <string name="save_imported">Spielstand importiert: %1$s</string>
+    <string name="save_exported">Spielstand exportiert: %1$s</string>
+    <string name="save_import_failed">Import des Spielstands fehlgeschlagen: %1$s</string>
+    <string name="save_export_failed">Export des Spielstands fehlgeschlagen: %1$s</string>
+    <string name="save_picker_failed">Ordnerauswahl nicht verfügbar: %1$s</string>
 </resources>
