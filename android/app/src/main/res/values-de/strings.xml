@@ -84,4 +84,5 @@
     <string name="touch_editor_size">Elementgröße</string>
     <string name="touch_editor_opacity">Deckkraft</string>
     <string name="touch_editor_settings">Elementeinstellungen</string>
+    <string name="touch_editor_hint">Ziehe die Tasten zum Verschieben. Wähle eine Taste und tippe auf ⚙️, um Aktion, Größe, Deckkraft oder Halten/Umschalten zu ändern. ＋ fügt hinzu, 🗑️ entfernt.</string>
 </resources>
