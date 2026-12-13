@@ -99,7 +99,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private final int[][] pad = new int[PADS][8];      // buttons, hat, lt, rt, lx, ly, rx, ry
     private TouchPad touchPad;
     private TextSink textSink;
-    private TextView kbdButton, padToggleButton, editorSettingsButton, editorDeleteButton, editorAddButton, editorDoneButton;
+    private TextView kbdButton, padToggleButton, editorHelpButton, editorSettingsButton, editorDeleteButton, editorAddButton, editorDoneButton;
     private boolean touchOverlayOverride, touchOverlayUserState, editorPadWasVisible;
     private static MainActivity current;
 
@@ -217,6 +217,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         gameMenuButton.setVisibility(View.GONE);
         gameMenuButton.setOnClickListener(v -> showInGameMenu());
         topTools.addView(gameMenuButton);
+        editorHelpButton = editorTool("?", topTools, v -> showTouchEditorHelp());
         editorSettingsButton = editorTool("⚙️", topTools, v -> showSelectedElementSettings());
         editorDeleteButton = editorTool("🗑️", topTools, v -> {
             if (!touchPad.removeSelected()) android.widget.Toast.makeText(this, R.string.touch_editor_select_delete, android.widget.Toast.LENGTH_SHORT).show();
@@ -719,6 +720,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private void setEditorToolsVisible(boolean visible) {
         int v = visible ? View.VISIBLE : View.GONE;
+        if (editorHelpButton != null) editorHelpButton.setVisibility(v);
         if (editorSettingsButton != null) editorSettingsButton.setVisibility(v);
         if (editorDeleteButton != null) editorDeleteButton.setVisibility(v);
         if (editorAddButton != null) editorAddButton.setVisibility(v);
@@ -748,6 +750,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (gameMenuButton != null) gameMenuButton.setVisibility(started ? View.VISIBLE : View.GONE);
         if (padToggleButton != null) padToggleButton.setVisibility(started ? View.VISIBLE : View.GONE);
         updateTouchPad();
+    }
+
+    private void showTouchEditorHelp() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.touch_editor_title)
+                .setMessage(R.string.touch_editor_hint)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
     }
 
     private void showTouchEditorMenu() {
