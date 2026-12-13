@@ -84,4 +84,5 @@
     <string name="touch_editor_size">Размер элемента</string>
     <string name="touch_editor_opacity">Прозрачность</string>
     <string name="touch_editor_settings">Настройки элемента</string>
+    <string name="touch_editor_hint">Перетаскивайте кнопки, чтобы перемещать их. Выберите кнопку и нажмите ⚙️, чтобы изменить действие, размер, прозрачность или режим удержания/переключения. ＋ добавляет, 🗑️ удаляет.</string>
 </resources>
