@@ -583,6 +583,23 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 .show();
     }
 
+    private void exportSelectedSave(Uri tree, SaveGameManager.Pair pair) {
+        new Thread(() -> {
+            try {
+                SaveGameManager.exportPair(getContentResolver(), tree, pair, SaveGameManager.directory(userDir()));
+                ui.post(() -> {
+                    launcher.setStatusNotice(S.f(R.string.save_exported, pair.base));
+                    launcher.showSaves();
+                });
+            } catch (Exception e) {
+                ui.post(() -> {
+                    launcher.setStatusNotice(S.f(R.string.save_export_failed, String.valueOf(e.getMessage())));
+                    launcher.showSaves();
+                });
+            }
+        }, "save-export").start();
+    }
+
     private void importSelectedSave(Uri tree, SaveGameManager.Pair pair) {
         new Thread(() -> {
             try {
@@ -651,10 +668,16 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (pair == null) { launcher.showSaves(); return; }
             new Thread(() -> {
                 try {
-                    SaveGameManager.exportPair(getContentResolver(), tree, pair, SaveGameManager.directory(userDir()));
+                    boolean conflict = SaveGameManager.hasConflictingFiles(getContentResolver(), tree, pair);
                     ui.post(() -> {
-                        launcher.setStatusNotice(S.f(R.string.save_exported, pair.base));
-                        launcher.showSaves();
+                        if (conflict) {
+                            new android.app.AlertDialog.Builder(this)
+                                    .setTitle(R.string.save_overwrite_title)
+                                    .setMessage(R.string.save_overwrite_message)
+                                    .setNegativeButton(android.R.string.cancel, (dialog, which) -> launcher.showSaves())
+                                    .setPositiveButton(R.string.save_overwrite, (dialog, which) -> exportSelectedSave(tree, pair))
+                                    .show();
+                        } else exportSelectedSave(tree, pair);
                     });
                 } catch (Exception e) {
                     ui.post(() -> {
@@ -662,7 +685,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                         launcher.showSaves();
                     });
                 }
-            }, "save-export").start();
+            }, "save-export-check").start();
             return;
         }
         if (req == REQ_EXPORT_LOG) {
