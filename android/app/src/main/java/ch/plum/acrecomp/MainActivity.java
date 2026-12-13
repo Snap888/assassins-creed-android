@@ -574,7 +574,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private void showIncompleteSaveWarning(java.util.List<String> incomplete, Runnable next) {
         StringBuilder message = new StringBuilder(S.t(R.string.save_pair_incomplete));
-        for (String name : incomplete) message.append("\\n• ").append(name);
+        for (String name : incomplete) message.append("\n• ").append(name);
         new android.app.AlertDialog.Builder(this)
                 .setTitle(R.string.save_warning_title)
                 .setMessage(message.toString())
