@@ -115,6 +115,24 @@ final class SaveGameManager {
         }
     }
 
+    static boolean hasConflictingFiles(ContentResolver cr, Uri tree, Pair pair) throws IOException {
+        String treeId = DocumentsContract.getTreeDocumentId(tree);
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, treeId);
+        String sav = pair.savName.toLowerCase(Locale.ROOT), hdr = pair.hdrName.toLowerCase(Locale.ROOT);
+        try (Cursor c = cr.query(children, new String[] {
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE
+        }, null, null, null)) {
+            if (c == null) throw new IOException("Cannot list destination folder");
+            while (c.moveToNext()) {
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(1))) continue;
+                String name = c.getString(0).toLowerCase(Locale.ROOT);
+                if (name.equals(sav) || name.equals(hdr)) return true;
+            }
+        }
+        return false;
+    }
+
     static void exportPair(ContentResolver cr, Uri tree, Pair pair, File source) throws IOException {
         File sourceSav = new File(source, pair.savName), sourceHdr = new File(source, pair.hdrName);
         if (!sourceSav.isFile() || !sourceHdr.isFile()) throw new IOException("Local save pair is incomplete");
