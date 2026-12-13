@@ -64,4 +64,10 @@
     <string name="imp_done">"Game data imported: %1$d files, %2$.1f GB."</string>
     <string name="touch_high">"HIGH"</string>
     <string name="touch_lock">"LOCK"</string>
+    <string name="hud_menu">MENU</string>
+    <string name="control_editor">EDIT TOUCH CONTROLS</string>
+    <string name="control_editor_hint">Drag the on-screen buttons to reposition them. Tap Done to save.</string>
+    <string name="control_editor_done">DONE</string>
+    <string name="exit_game">EXIT GAME</string>
+    <string name="exit_game_confirm">Exit Assassin's Creed?</string>
 </resources>
