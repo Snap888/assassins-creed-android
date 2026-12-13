@@ -100,4 +100,7 @@
     <string name="save_import_failed">Save import failed: %1$s</string>
     <string name="save_export_failed">Save export failed: %1$s</string>
     <string name="save_picker_failed">Folder picker unavailable: %1$s</string>
+    <string name="save_overwrite_title">Overwrite existing save files?</string>
+    <string name="save_overwrite_message">Files with this name already exist in the selected folder. Replace both files?</string>
+    <string name="save_overwrite">OVERWRITE</string>
 </resources>
