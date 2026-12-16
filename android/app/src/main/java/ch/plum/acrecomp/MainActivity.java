@@ -1146,7 +1146,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                         int i=action.getSelectedItemPosition();
                         keyboardPad.setSelectedAction(names[i],codes[i],mouse[i]);
                         keyboardPad.setSelectedToggle(behavior.getSelectedItemPosition()==1);
-                        keyboardPad.setSelectedSize(.025f+size.getProgress()/.100f*.095f);
+                        keyboardPad.setSelectedSize(.025f+size.getProgress()/100f*.095f);
                         keyboardPad.setSelectedOpacity(Math.max(8,opacity.getProgress())/100f);
                         keyboardPad.save();
                     }).setNegativeButton(R.string.btn_cancel,null).show();
