@@ -86,7 +86,7 @@
     <string name="touch_editor_size">Dimensione elemento</string>
     <string name="touch_editor_opacity">Opacità</string>
     <string name="touch_editor_settings">Impostazioni elemento</string>
-    <string name="touch_editor_hint">Trascina i pulsanti per spostarli. Seleziona un pulsante e tocca ⚙️ per modificarne azione, dimensione, opacità o modalità pressione/interruttore. ＋ aggiunge, 🗑️ elimina.</string>
+    <string name="touch_editor_hint">Trascina i controlli per spostarli. Seleziona un elemento e tocca ⚙️ per modificarne l’azione, creare una combinazione di pulsanti e regolare dimensioni, opacità e modalità pressione/interruttore. Le combinazioni si configurano nelle impostazioni dell’elemento selezionato. ＋ aggiunge, 🗑️ rimuove.</string>
     <string name="btn_saves">IMPORTA / ESPORTA SALVATAGGI</string>
     <string name="saves_info">Ogni salvataggio è composto da due file con lo stesso nome: .sav e .hdr. Per importare scegli una cartella che contenga entrambi; per esportare scegli uno slot locale.</string>
     <string name="btn_import_saves">IMPORTA SALVATAGGI DA CARTELLA</string>
@@ -104,6 +104,7 @@
     <string name="save_overwrite_message">Nella cartella selezionata esistono già file con questo nome. Sostituire entrambi i file?</string>
     <string name="save_overwrite">SOVRASCRIVI</string>
     <string name="touch_macro_title">Combinazione di pulsanti</string>
+    <string name="touch_macro_hint">Nelle impostazioni dell’elemento selezionato apri «Combinazione di pulsanti» e scegli almeno due azioni da attivare insieme. Selezionando una sola azione torni a un pulsante normale. La modalità pressione/interruttore si configura separatamente nelle stesse impostazioni.</string>
     <string name="touch_macro_apply">Applica</string>
     <string name="touch_macro_minimum">Seleziona almeno due pulsanti per creare una combinazione.</string>
     <string name="touch_camera_title">Impostazioni visuale / stick destro</string>
