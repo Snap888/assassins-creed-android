@@ -49,6 +49,7 @@
     <string name="control_mode_keyboard">Switch to Keyboard/Mouse</string>
     <string name="control_mode_gamepad">Switch to Gamepad</string>
     <string name="keyboard_editor_title">Keyboard / Mouse editor</string>
+    <string name="keyboard_look_label">LOOK / MOUSE</string>
     <string name="keyboard_editor_hint">Drag keys and mouse buttons to move them. Use ＋ to add WASD, action keys or mouse buttons. Tap ⚙️ to change the selected control and choose hold/toggle. Drag in the LOOK area to move the camera. Layout is saved separately from Gamepad.</string>
     <string name="keyboard_add_control">Add keyboard / mouse control</string>
     <string name="set_touch_vals">"automatic (without controller)|always|off"</string>
