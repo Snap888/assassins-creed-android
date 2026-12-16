@@ -103,4 +103,12 @@
     <string name="save_overwrite_title">Перезаписать существующие файлы сохранения?</string>
     <string name="save_overwrite_message">В выбранной папке уже есть файлы с таким именем. Заменить оба файла?</string>
     <string name="save_overwrite">ПЕРЕЗАПИСАТЬ</string>
+    <string name="touch_macro_title">Комбинация кнопок</string>
+    <string name="touch_macro_apply">Применить</string>
+    <string name="touch_macro_minimum">Для комбинации выберите минимум две кнопки.</string>
+    <string name="touch_camera_title">Настройки обзора / правого стика</string>
+    <string name="touch_camera_sensitivity_value">Чувствительность обзора: %.2f</string>
+    <string name="touch_camera_deadzone_value">Мёртвая зона: %.3f</string>
+    <string name="touch_camera_fine_value">Усиление точных движений: %.2f</string>
+    <string name="touch_camera_invert_y">Инвертировать вертикальный обзор</string>
 </resources>
