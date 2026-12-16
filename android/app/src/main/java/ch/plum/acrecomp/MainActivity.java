@@ -1513,7 +1513,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if("keyboard".equals(controlMode)) {
             if(touchPad.getVisibility()==View.VISIBLE){touchPad.reset();touchPad.setVisibility(View.GONE);releaseSlot(TOUCH_DEVICE);}
             if(keyboardPad.getVisibility()!=View.VISIBLE && started)keyboardPad.setVisibility(View.VISIBLE);
-            if(padToggleButton!=null){padToggleButton.setAlpha(1f);padToggleButton.setText("🎮");}
+            if(padToggleButton!=null){padToggleButton.setAlpha(1f);padToggleButton.setText("🎮");padToggleButton.setContentDescription(S.t(R.string.control_mode_gamepad));}
             return;
         }
         keyboardPad.setVisibility(View.GONE);
@@ -1527,7 +1527,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         } else if (!show && touchPad.getVisibility() == View.VISIBLE && !touchPad.isEditMode()) {
             touchPad.reset();touchPad.setVisibility(View.GONE);releaseSlot(TOUCH_DEVICE);
         }
-        if (padToggleButton != null) {padToggleButton.setAlpha(1f);padToggleButton.setText("⌨️");}
+        if (padToggleButton != null) {padToggleButton.setAlpha(1f);padToggleButton.setText("⌨️");padToggleButton.setContentDescription(S.t(R.string.control_mode_keyboard));}
     }
 
     /** Vibration from the game (XInputSetState, called on a game thread via JNI). */
