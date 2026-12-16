@@ -181,6 +181,17 @@ final class KeyboardMousePad extends View {
         c.x=x*getWidth();c.y=y*getHeight();c.r=.052f*getHeight();
         controls.add(c);selected=controls.size()-1;invalidate();return true;
     }
+    int selectedCode(){return selected>=0&&selected<controls.size()?controls.get(selected).code:0;}
+    boolean selectedIsMouse(){return selected>=0&&selected<controls.size()&&controls.get(selected).mouse;}
+    boolean selectedToggle(){return selected>=0&&selected<controls.size()&&controls.get(selected).toggle;}
+    boolean setSelectedToggle(boolean enabled){
+        if(selected<0||selected>=controls.size())return false;
+        Control c=controls.get(selected);c.toggle=enabled;if(!enabled)c.latched=false;updateOutputs();invalidate();return true;
+    }
+    boolean setSelectedAction(String label,int code,boolean mouse){
+        if(selected<0||selected>=controls.size()||code<=0)return false;
+        Control c=controls.get(selected);c.label=label;c.code=code;c.mouse=mouse;c.latched=false;updateOutputs();invalidate();return true;
+    }
     boolean removeSelected(){
         if(selected<0||selected>=controls.size()||controls.size()<=1)return false;
         Control c=controls.remove(selected);c.pointer=-1;selected=-1;updateOutputs();invalidate();return true;
