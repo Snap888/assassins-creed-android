@@ -100,7 +100,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private final int[][] pad = new int[PADS][8];      // buttons, hat, lt, rt, lx, ly, rx, ry
     private TouchPad touchPad;
     private TextSink textSink;
-    private TextView kbdButton, padToggleButton, editorHelpButton, editorSettingsButton, editorDeleteButton, editorAddButton, editorDoneButton;
+    private TextView kbdButton, padToggleButton, editorHelpButton, editorSettingsButton, editorMacroButton, editorCameraButton, editorDeleteButton, editorAddButton, editorDoneButton;
     private boolean touchOverlayOverride, touchOverlayUserState, editorPadWasVisible;
     private static MainActivity current;
 
@@ -221,6 +221,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         editorHelpButton = editorTool("?", topTools, v -> showTouchEditorHelp());
         editorHelpButton.setContentDescription(getString(R.string.touch_editor_title));
         editorSettingsButton = editorTool("⚙️", topTools, v -> showSelectedElementSettings());
+        editorMacroButton = editorTool("⛓", topTools, v -> showSelectedComboEditor());
+        editorCameraButton = editorTool("🎯", topTools, v -> showCameraSettings());
         editorDeleteButton = editorTool("🗑️", topTools, v -> {
             if (!touchPad.removeSelected()) android.widget.Toast.makeText(this, R.string.touch_editor_select_delete, android.widget.Toast.LENGTH_SHORT).show();
         });
@@ -874,6 +876,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         int v = visible ? View.VISIBLE : View.GONE;
         if (editorHelpButton != null) editorHelpButton.setVisibility(v);
         if (editorSettingsButton != null) editorSettingsButton.setVisibility(v);
+        if (editorMacroButton != null) editorMacroButton.setVisibility(v);
+        if (editorCameraButton != null) editorCameraButton.setVisibility(v);
         if (editorDeleteButton != null) editorDeleteButton.setVisibility(v);
         if (editorAddButton != null) editorAddButton.setVisibility(v);
         if (editorDoneButton != null) editorDoneButton.setVisibility(v);
@@ -946,6 +950,103 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     if (!touchPad.addButton(label, EDITOR_ACTION_BITS[index]))
                         android.widget.Toast.makeText(this, R.string.touch_editor_limit, android.widget.Toast.LENGTH_SHORT).show();
                 }).show();
+    }
+
+    private void showSelectedComboEditor() {
+        if (touchPad == null || touchPad.selectedLabel() == null) {
+            android.widget.Toast.makeText(this, R.string.touch_editor_select_size, android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final String[] names = { "A", "B", "X", "Y", "LB", "RB", "L3", "R3",
+                "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "START", "BACK" };
+        final int[] bits = { TouchPad.A, TouchPad.B, TouchPad.X, TouchPad.Y, TouchPad.LB, TouchPad.RB,
+                TouchPad.L3, TouchPad.R3, TouchPad.DUP, TouchPad.DDOWN, TouchPad.DLEFT, TouchPad.DRIGHT,
+                TouchPad.START, TouchPad.BACK };
+        final boolean[] checked = new boolean[bits.length];
+        int existing = touchPad.selectedBit();
+        for (int i = 0; i < bits.length; i++) checked[i] = (existing & bits[i]) != 0;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.touch_macro_title)
+                .setMultiChoiceItems(names, checked, (dialog, which, isChecked) -> checked[which] = isChecked)
+                .setPositiveButton(R.string.touch_macro_apply, (dialog, which) -> {
+                    int mask = 0;
+                    for (int i = 0; i < bits.length; i++) if (checked[i]) mask |= bits[i];
+                    if (!touchPad.setSelectedCombo(mask)) {
+                        android.widget.Toast.makeText(this, R.string.touch_macro_minimum, android.widget.Toast.LENGTH_SHORT).show();
+                    } else {
+                        touchPad.saveLayout();
+                        android.widget.Toast.makeText(this, R.string.touch_editor_saved, android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(R.string.btn_cancel, null)
+                .show();
+    }
+
+    private void showCameraSettings() {
+        android.widget.LinearLayout panel = new android.widget.LinearLayout(this);
+        panel.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = Math.round(18 * getResources().getDisplayMetrics().density);
+        panel.setPadding(pad, pad, pad, 0);
+        android.widget.TextView sensLabel = new android.widget.TextView(this);
+        sensLabel.setText(S.f(R.string.touch_camera_sensitivity_value, touchPad.cameraSensitivity()));
+        panel.addView(sensLabel);
+        android.widget.SeekBar sens = new android.widget.SeekBar(this);
+        sens.setMax(100);
+        sens.setProgress(Math.round((touchPad.cameraSensitivity() - 0.25f) / 5.75f * 100f));
+        sens.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar b, int value, boolean fromUser) {
+                sensLabel.setText(S.f(R.string.touch_camera_sensitivity_value, 0.25f + value / 100f * 5.75f));
+            }
+            public void onStartTrackingTouch(android.widget.SeekBar b) { }
+            public void onStopTrackingTouch(android.widget.SeekBar b) { }
+        });
+        panel.addView(sens);
+
+        android.widget.TextView deadLabel = new android.widget.TextView(this);
+        deadLabel.setText(S.f(R.string.touch_camera_deadzone_value, touchPad.cameraDeadzone()));
+        panel.addView(deadLabel);
+        android.widget.SeekBar dead = new android.widget.SeekBar(this);
+        dead.setMax(100);
+        dead.setProgress(Math.round(touchPad.cameraDeadzone() / 0.15f * 100f));
+        dead.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar b, int value, boolean fromUser) {
+                deadLabel.setText(S.f(R.string.touch_camera_deadzone_value, value / 100f * 0.15f));
+            }
+            public void onStartTrackingTouch(android.widget.SeekBar b) { }
+            public void onStopTrackingTouch(android.widget.SeekBar b) { }
+        });
+        panel.addView(dead);
+
+        android.widget.TextView curveLabel = new android.widget.TextView(this);
+        curveLabel.setText(S.f(R.string.touch_camera_fine_value, touchPad.cameraCurve()));
+        panel.addView(curveLabel);
+        android.widget.SeekBar curve = new android.widget.SeekBar(this);
+        curve.setMax(100);
+        curve.setProgress(Math.round((touchPad.cameraCurve() - 0.45f) / 0.55f * 100f));
+        curve.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar b, int value, boolean fromUser) {
+                curveLabel.setText(S.f(R.string.touch_camera_fine_value, 0.45f + value / 100f * 0.55f));
+            }
+            public void onStartTrackingTouch(android.widget.SeekBar b) { }
+            public void onStopTrackingTouch(android.widget.SeekBar b) { }
+        });
+        panel.addView(curve);
+
+        android.widget.CheckBox invert = new android.widget.CheckBox(this);
+        invert.setText(R.string.touch_camera_invert_y);
+        invert.setChecked(touchPad.cameraInvertY());
+        panel.addView(invert);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.touch_camera_title)
+                .setView(panel)
+                .setPositiveButton(R.string.touch_macro_apply, (dialog, which) -> {
+                    touchPad.setCameraSettings(0.25f + sens.getProgress() / 100f * 5.75f,
+                            dead.getProgress() / 100f * 0.15f,
+                            0.45f + curve.getProgress() / 100f * 0.55f,
+                            invert.isChecked());
+                })
+                .setNegativeButton(R.string.btn_cancel, null)
+                .show();
     }
 
     private void showSelectedElementSettings() {
