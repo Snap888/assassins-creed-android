@@ -38,6 +38,7 @@
     <string name="control_mode_keyboard">Passer au clavier/souris</string>
     <string name="control_mode_gamepad">Passer à la manette</string>
     <string name="keyboard_editor_title">Éditeur clavier / souris</string>
+    <string name="keyboard_look_label">CAMÉRA / SOURIS</string>
     <string name="keyboard_editor_hint">Faites glisser les touches et boutons de souris pour les déplacer. Utilisez ＋ pour ajouter WASD, des touches d’action ou des boutons de souris. ⚙️ permet de modifier l’affectation et le mode maintien/bascule. Faites glisser dans la zone LOOK pour déplacer la caméra. La disposition est enregistrée séparément de celle de la manette.</string>
     <string name="keyboard_add_control">Ajouter une commande clavier / souris</string>
     <string name="set_touch_vals">"automatique (sans manette)|toujours|désactivées"</string>
