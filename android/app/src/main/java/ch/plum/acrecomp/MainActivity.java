@@ -103,6 +103,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private TextSink textSink;
     private TextView kbdButton, padToggleButton, editorHelpButton, editorSettingsButton, editorCameraButton, editorModeButton, editorDeleteButton, editorAddButton, editorDoneButton;
     private boolean touchOverlayOverride, touchOverlayUserState, editorPadWasVisible, editorKeyboardWasVisible, editorModeKeyboard;
+    private boolean gamepadInputEnabled = true;
     private static MainActivity current;
 
     @Override protected void onCreate(Bundle b) {
@@ -163,6 +164,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         // On-screen gamepad (setting "Touch-Steuerung"; automatic = when no controller is there)
         touchPad = new TouchPad(this, new TouchPad.Listener() {
             @Override public void onPad(int buttons, int lt, int rt, int lx, int ly, int rx, int ry) {
+                if (!gamepadInputEnabled) return;
                 int slot = promoteToSlot0(TOUCH_DEVICE);
                 if (slot < 0) return;
                 int[] st = pad[slot];
@@ -254,7 +256,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 new android.hardware.input.InputManager.InputDeviceListener() {
                     // the touch pad gives up its slot first, so a controller connected later takes over slot 0
                     // (the one the game uses) instead of slot 1
-                    @Override public void onInputDeviceAdded(int id) { updateTouchPad(); if (started && isGamepad(InputDevice.getDevice(id))) { int s2 = slotFor(id, true); if (s2 >= 0) sendPad(s2); } }
+                    @Override public void onInputDeviceAdded(int id) { updateTouchPad(); if (started && gamepadInputEnabled && isGamepad(InputDevice.getDevice(id))) { int s2 = slotFor(id, true); if (s2 >= 0) sendPad(s2); } }
                     @Override public void onInputDeviceRemoved(int id) { releaseSlot(id); updateTouchPad(); }
                     @Override public void onInputDeviceChanged(int id) { }
                 }, ui);
@@ -847,6 +849,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         // Report the controllers as connected from the start (handhelds have one built in):
         // the engine only looks for newly connected XInput pads now and then, so a
         // first button press on a "not yet connected" pad would be missed.
+        gamepadInputEnabled = !"keyboard".equals(Launcher.get(prefs, "control_mode"));
         assignPads();
         updateTouchPad();
         nativeStart(new File(gameDir(), "AssassinsCreed_Dx9.exe").getAbsolutePath(), gameDir().getAbsolutePath(),
@@ -1482,7 +1485,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     /** Slots for the controllers present at start: external USB/BT pads first, then built-in ones. */
     void assignPads() {
         java.util.List<InputDevice> devs = new java.util.ArrayList<>();
-        for (int id : InputDevice.getDeviceIds()) { InputDevice d = InputDevice.getDevice(id); if (isGamepad(d)) devs.add(d); }
+        if (gamepadInputEnabled) for (int id : InputDevice.getDeviceIds()) { InputDevice d = InputDevice.getDevice(id); if (isGamepad(d)) devs.add(d); }
         devs.sort((a, b) -> Boolean.compare(b.isExternal(), a.isExternal()));
         for (InputDevice d : devs) slotFor(d.getId(), true);
         updateTouchPad();
@@ -1492,15 +1495,18 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     void setControlMode(String mode) {
         String next="keyboard".equals(mode)?"keyboard":"gamepad";
         prefs.edit().putString("control_mode",next).apply();
+        gamepadInputEnabled="gamepad".equals(next);
         touchOverlayOverride="gamepad".equals(next);
         touchOverlayUserState=touchOverlayOverride;
         if("keyboard".equals(next)) {
-            touchPad.reset();touchPad.setVisibility(View.GONE);releaseSlot(TOUCH_DEVICE);
+            int[] devices=slotDevice.clone();
+            for(int device:devices)if(device!=NO_DEVICE)releaseSlot(device);
+            touchPad.reset();touchPad.setVisibility(View.GONE);
             keyboardPad.reset();keyboardPad.setVisibility(started?View.VISIBLE:View.GONE);
         } else {
             keyboardPad.reset();keyboardPad.setVisibility(View.GONE);
             touchPad.reset();
-            if(started) updateTouchPad();
+            if(started) assignPads();
         }
         if(padToggleButton!=null) {
             padToggleButton.setText("keyboard".equals(next)?"🎮":"⌨️");
@@ -1568,6 +1574,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         boolean fromPad = KeyEvent.isGamepadButton(code)
                 || (devSrc & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
                 || (devSrc & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+        if (fromPad && !gamepadInputEnabled) return true;
         int slot = fromPad ? promoteToSlot0(e.getDeviceId()) : -1;
         if (slot >= 0) {
             if ("auto".equals(Launcher.get(prefs, "touch")) && touchPad.getVisibility() == View.VISIBLE && e.getDeviceId() != TOUCH_DEVICE) {
@@ -1597,6 +1604,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
         if (!started) return super.dispatchGenericMotionEvent(e);   // start screen: the stick moves the focus
         if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK && e.getAction() == MotionEvent.ACTION_MOVE) {
+            if (!gamepadInputEnabled) return true;
             InputDevice d = e.getDevice();
             if (d != null && !isGamepad(d)) return super.dispatchGenericMotionEvent(e);
             int slot = promoteToSlot0(e.getDeviceId());
