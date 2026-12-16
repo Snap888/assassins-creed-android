@@ -194,7 +194,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 if (!started || keyboardPad.getWidth() <= 0 || keyboardPad.getHeight() <= 0) return;
                 touchX = Math.max(0f, Math.min(1f, touchX + dx / keyboardPad.getWidth()));
                 touchY = Math.max(0f, Math.min(1f, touchY + dy / keyboardPad.getHeight()));
-                nativeMouse(touchX, touchY, 0, 0);
+                nativeMouse(touchX, touchY, keyboardPad.mouseButtons(), 0);
+            }
+            @Override public void onMouseAbsolute(float nx, float ny, int buttons, int wheel) {
+                touchX=Math.max(0f,Math.min(1f,nx));touchY=Math.max(0f,Math.min(1f,ny));
+                nativeMouse(touchX,touchY,buttons,wheel);
             }
         });
         keyboardPad.setVisibility(View.GONE);
