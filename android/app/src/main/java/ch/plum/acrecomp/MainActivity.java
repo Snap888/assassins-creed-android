@@ -1133,11 +1133,21 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             behavior.setAdapter(new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
                     new String[]{S.t(R.string.touch_editor_hold),S.t(R.string.touch_editor_toggle)}));
             behavior.setSelection(keyboardPad.selectedToggle()?1:0);panel.addView(behavior);
+            android.widget.TextView sizeLabel=new android.widget.TextView(this);
+            sizeLabel.setText(R.string.touch_editor_size);panel.addView(sizeLabel);
+            android.widget.SeekBar size=new android.widget.SeekBar(this);size.setMax(100);
+            size.setProgress(Math.round((keyboardPad.selectedSize()-.025f)/.095f*100f));panel.addView(size);
+            android.widget.TextView opacityLabel=new android.widget.TextView(this);
+            opacityLabel.setText(R.string.touch_editor_opacity);panel.addView(opacityLabel);
+            android.widget.SeekBar opacity=new android.widget.SeekBar(this);opacity.setMax(100);
+            opacity.setProgress(Math.round(keyboardPad.selectedOpacity()*100f));panel.addView(opacity);
             new android.app.AlertDialog.Builder(this).setTitle(R.string.touch_editor_settings).setView(panel)
                     .setPositiveButton(R.string.touch_macro_apply,(d,w)->{
                         int i=action.getSelectedItemPosition();
                         keyboardPad.setSelectedAction(names[i],codes[i],mouse[i]);
                         keyboardPad.setSelectedToggle(behavior.getSelectedItemPosition()==1);
+                        keyboardPad.setSelectedSize(.025f+size.getProgress()/.100f*.095f);
+                        keyboardPad.setSelectedOpacity(Math.max(8,opacity.getProgress())/100f);
                         keyboardPad.save();
                     }).setNegativeButton(R.string.btn_cancel,null).show();
             return;
