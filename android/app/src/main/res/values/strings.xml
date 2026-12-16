@@ -105,4 +105,12 @@
     <string name="save_overwrite_title">Overwrite existing save files?</string>
     <string name="save_overwrite_message">Files with this name already exist in the selected folder. Replace both files?</string>
     <string name="save_overwrite">OVERWRITE</string>
+    <string name="touch_macro_title">Button macro</string>
+    <string name="touch_macro_apply">Apply</string>
+    <string name="touch_macro_minimum">Select at least two buttons to create a macro.</string>
+    <string name="touch_camera_title">Camera / right stick settings</string>
+    <string name="touch_camera_sensitivity_value">Look sensitivity: %.2f</string>
+    <string name="touch_camera_deadzone_value">Deadzone: %.3f</string>
+    <string name="touch_camera_fine_value">Fine movement boost: %.2f</string>
+    <string name="touch_camera_invert_y">Invert vertical look</string>
 </resources>
