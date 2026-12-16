@@ -42,6 +42,13 @@
     <string name="set_fps">"Bildrate"</string>
     <string name="set_fps_vals">"30 fps (empfohlen, wie das Original)|60 fps (schwankt in Menschenmengen)"</string>
     <string name="set_touch">"Touch-Steuerung"</string>
+    <string name="set_control_mode">Steuerungsmodus</string>
+    <string name="set_control_mode_vals">Gamepad|Tastatur/Maus</string>
+    <string name="control_mode_keyboard">Zu Tastatur/Maus wechseln</string>
+    <string name="control_mode_gamepad">Zu Gamepad wechseln</string>
+    <string name="keyboard_editor_title">Tastatur-/Maus-Editor</string>
+    <string name="keyboard_editor_hint">Ziehe Tasten und Maustasten zum Verschieben. Mit ＋ fügst du WASD, Aktionstasten oder Maustasten hinzu. Unter ⚙️ kannst du die Belegung und Halten/Umschalten ändern. Ziehe im LOOK-Bereich, um die Kamera zu bewegen. Das Layout wird getrennt vom Gamepad gespeichert.</string>
+    <string name="keyboard_add_control">Tastatur-/Maussteuerung hinzufügen</string>
     <string name="set_touch_vals">"automatisch (ohne Controller)|immer|aus"</string>
     <string name="set_log">"Protokoll beim Start"</string>
     <string name="set_log_vals">"aus|anzeigen"</string>
