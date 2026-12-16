@@ -103,4 +103,12 @@
     <string name="save_overwrite_title">Sovrascrivere i file di salvataggio esistenti?</string>
     <string name="save_overwrite_message">Nella cartella selezionata esistono già file con questo nome. Sostituire entrambi i file?</string>
     <string name="save_overwrite">SOVRASCRIVI</string>
+    <string name="touch_macro_title">Combinazione di pulsanti</string>
+    <string name="touch_macro_apply">Applica</string>
+    <string name="touch_macro_minimum">Seleziona almeno due pulsanti per creare una combinazione.</string>
+    <string name="touch_camera_title">Impostazioni visuale / stick destro</string>
+    <string name="touch_camera_sensitivity_value">Sensibilità visuale: %.2f</string>
+    <string name="touch_camera_deadzone_value">Zona morta: %.3f</string>
+    <string name="touch_camera_fine_value">Potenziamento movimenti precisi: %.2f</string>
+    <string name="touch_camera_invert_y">Inverti visuale verticale</string>
 </resources>
