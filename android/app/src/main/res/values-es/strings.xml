@@ -33,6 +33,13 @@
     <string name="set_fps">"Fotogramas por segundo"</string>
     <string name="set_fps_vals">"30 fps (recomendado, como el original)|60 fps (varía en multitudes)"</string>
     <string name="set_touch">"Controles táctiles"</string>
+    <string name="set_control_mode">Modo de control</string>
+    <string name="set_control_mode_vals">Gamepad|Teclado/Ratón</string>
+    <string name="control_mode_keyboard">Cambiar a Teclado/Ratón</string>
+    <string name="control_mode_gamepad">Cambiar a Gamepad</string>
+    <string name="keyboard_editor_title">Editor de teclado / ratón</string>
+    <string name="keyboard_editor_hint">Arrastra las teclas y los botones del ratón para moverlos. Usa ＋ para añadir WASD, teclas de acción o botones del ratón. ⚙️ permite cambiar la asignación y el modo mantener/alternar. Arrastra en la zona LOOK para mover la cámara. El diseño se guarda por separado del Gamepad.</string>
+    <string name="keyboard_add_control">Añadir control de teclado / ratón</string>
     <string name="set_touch_vals">"automático (sin mando)|siempre|desactivados"</string>
     <string name="set_log">"Registro al inicio"</string>
     <string name="set_log_vals">"desactivado|mostrar"</string>
