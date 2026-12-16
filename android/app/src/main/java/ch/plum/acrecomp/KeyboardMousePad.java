@@ -247,7 +247,7 @@ final class KeyboardMousePad extends View {
         float h=getHeight();
         fill.setColor(Color.argb(35,255,255,255));canvas.drawCircle(getWidth()*.76f,h*.28f,h*.17f,fill);
         ring.setColor(Color.argb(90,255,255,255));canvas.drawCircle(getWidth()*.76f,h*.28f,h*.17f,ring);
-        text.setColor(Color.argb(150,255,255,255));text.setTextSize(h*.025f);canvas.drawText("LOOK / MOUSE",getWidth()*.76f,h*.28f+h*.20f,text);
+        text.setColor(Color.argb(150,255,255,255));text.setTextSize(h*.025f);canvas.drawText(S.t(R.string.keyboard_look_label),getWidth()*.76f,h*.28f+h*.20f,text);
         for(int i=0;i<controls.size();i++){
             Control c=controls.get(i);boolean on=c.active();
             fill.setColor(Color.argb(Math.round((on?.88f:.58f)*c.opacity*255),70,135,190));canvas.drawCircle(c.x,c.y,c.r,fill);
