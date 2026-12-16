@@ -86,7 +86,7 @@
     <string name="touch_editor_size">Tamaño del elemento</string>
     <string name="touch_editor_opacity">Opacidad</string>
     <string name="touch_editor_settings">Ajustes del elemento</string>
-    <string name="touch_editor_hint">Arrastra los botones para moverlos. Selecciona uno y pulsa ⚙️ para cambiar su acción, tamaño, opacidad o modo mantener/alternar. ＋ añade y 🗑️ elimina.</string>
+    <string name="touch_editor_hint">Arrastra los controles para moverlos. Selecciona un elemento y pulsa ⚙️ para cambiar su acción, crear una combinación de botones y ajustar el tamaño, la opacidad o el modo mantener/alternar. Las combinaciones se configuran en los ajustes del elemento seleccionado. ＋ añade y 🗑️ elimina.</string>
     <string name="btn_saves">IMPORTAR / EXPORTAR PARTIDAS</string>
     <string name="saves_info">Cada partida consta de dos archivos con el mismo nombre: .sav y .hdr. Para importar, elige una carpeta que contenga ambos archivos; para exportar, selecciona una partida local.</string>
     <string name="btn_import_saves">IMPORTAR PARTIDAS DESDE CARPETA</string>
@@ -104,6 +104,7 @@
     <string name="save_overwrite_message">Ya existen archivos con este nombre en la carpeta seleccionada. ¿Reemplazar ambos archivos?</string>
     <string name="save_overwrite">SOBRESCRIBIR</string>
     <string name="touch_macro_title">Combinación de botones</string>
+    <string name="touch_macro_hint">En los ajustes del elemento seleccionado, abre «Combinación de botones» y elige dos o más acciones para activarlas a la vez. Si eliges una sola acción, volverás a un botón normal. El modo mantener/alternar se configura por separado en esos mismos ajustes.</string>
     <string name="touch_macro_apply">Aplicar</string>
     <string name="touch_macro_minimum">Selecciona al menos dos botones para crear una combinación.</string>
     <string name="touch_camera_title">Ajustes de cámara / stick derecho</string>
