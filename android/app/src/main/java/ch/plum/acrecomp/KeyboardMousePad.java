@@ -99,6 +99,9 @@ final class KeyboardMousePad extends View {
     int mouseButtons(){return mouseButtons;}
 
     @Override public boolean onTouchEvent(MotionEvent e) {
+        int act=e.getActionMasked(), idx=Math.max(0,Math.min(e.getActionIndex(),e.getPointerCount()-1));
+        int id=e.getPointerId(idx);
+        if(editMode)return editTouch(e,act,idx,id);
         if((e.getSource() & android.view.InputDevice.SOURCE_MOUSE)==android.view.InputDevice.SOURCE_MOUSE) {
             float nx=e.getX()/Math.max(1f,getWidth()),ny=e.getY()/Math.max(1f,getHeight());
             int bs=e.getButtonState();
@@ -108,9 +111,6 @@ final class KeyboardMousePad extends View {
             listener.onMouseAbsolute(nx,ny,buttons,0);
             return true;
         }
-        int act=e.getActionMasked(), idx=Math.max(0,Math.min(e.getActionIndex(),e.getPointerCount()-1));
-        int id=e.getPointerId(idx);
-        if(editMode) return editTouch(e,act,idx,id);
         if(act==MotionEvent.ACTION_DOWN || act==MotionEvent.ACTION_POINTER_DOWN) {
             float x=e.getX(idx),y=e.getY(idx);
             Control c=hit(x,y);
