@@ -341,8 +341,8 @@ public class TouchPad extends View {
         Btn b = btns.get(selectedIndex);
         b.bit = mask;
         b.label = comboLabel(mask);
-        b.latched = false;
-        b.toggleMode = false;
+        // Preserve the element's hold/toggle mode when changing its action to a macro.
+        // Combined button masks use the same active()/report() path as single buttons.
         report();
         invalidate();
         return true;
