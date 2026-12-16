@@ -7,6 +7,12 @@
 # legally owned GOG Assassin's Creed: Director's Cut 1.02 folder or ZIP on device at runtime.
 name: Build Lazy JIT APK (Clean-Room)
 
+# Keep only the newest APK build for each branch; rapid control commits should not
+# queue redundant full native builds.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [control, control_2, mouse_control]
