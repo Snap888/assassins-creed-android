@@ -86,7 +86,7 @@
     <string name="touch_editor_size">Elementgröße</string>
     <string name="touch_editor_opacity">Deckkraft</string>
     <string name="touch_editor_settings">Elementeinstellungen</string>
-    <string name="touch_editor_hint">Ziehe die Tasten zum Verschieben. Wähle eine Taste und tippe auf ⚙️, um Aktion, Größe, Deckkraft oder Halten/Umschalten zu ändern. ＋ fügt hinzu, 🗑️ entfernt.</string>
+    <string name="touch_editor_hint">Ziehe Steuerelemente zum Verschieben. Wähle ein Element und tippe auf ⚙️, um die Aktion zu ändern, eine Tastenkombination festzulegen sowie Größe, Deckkraft und Halte-/Umschaltverhalten anzupassen. Tastenkombinationen werden in den Einstellungen des ausgewählten Elements eingerichtet. ＋ fügt hinzu, 🗑️ entfernt.</string>
     <string name="btn_saves">SPIELSTÄNDE IMPORTIEREN / EXPORTIEREN</string>
     <string name="saves_info">Jeder Spielstand besteht aus zwei Dateien mit demselben Namen: .sav und .hdr. Wähle zum Importieren einen Ordner mit beiden Dateien oder zum Exportieren einen lokalen Spielstand.</string>
     <string name="btn_import_saves">SPIELSTÄNDE AUS ORDNER IMPORTIEREN</string>
@@ -104,6 +104,7 @@
     <string name="save_overwrite_message">Dateien mit diesem Namen sind bereits im ausgewählten Ordner vorhanden. Beide Dateien ersetzen?</string>
     <string name="save_overwrite">ÜBERSCHREIBEN</string>
     <string name="touch_macro_title">Tastenkombination</string>
+    <string name="touch_macro_hint">Öffne in den Einstellungen des ausgewählten Elements „Tastenkombination“ und wähle mindestens zwei Aktionen, die gleichzeitig ausgelöst werden sollen. Mit nur einer Auswahl wird wieder eine normale Taste erstellt. Halte-/Umschaltmodus wird separat in denselben Einstellungen festgelegt.</string>
     <string name="touch_macro_apply">Übernehmen</string>
     <string name="touch_macro_minimum">Wählen Sie mindestens zwei Tasten für eine Kombination.</string>
     <string name="touch_camera_title">Kamera-/Rechter-Stick-Einstellungen</string>
