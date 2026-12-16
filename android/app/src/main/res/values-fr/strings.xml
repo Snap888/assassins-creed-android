@@ -86,7 +86,7 @@
     <string name="touch_editor_size">Taille de l’élément</string>
     <string name="touch_editor_opacity">Opacité</string>
     <string name="touch_editor_settings">Paramètres de l’élément</string>
-    <string name="touch_editor_hint">Faites glisser les boutons pour les déplacer. Sélectionnez un bouton puis touchez ⚙️ pour modifier son action, sa taille, son opacité ou le mode maintenir/basculer. ＋ ajoute, 🗑️ supprime.</string>
+    <string name="touch_editor_hint">Faites glisser les commandes pour les déplacer. Sélectionnez une commande et touchez ⚙️ pour modifier son action, créer une combinaison de boutons et régler sa taille, son opacité ou son mode maintien/bascule. Les combinaisons se configurent dans les paramètres de l’élément sélectionné. ＋ ajoute, 🗑️ supprime.</string>
     <string name="btn_saves">IMPORTER / EXPORTER LES SAUVEGARDES</string>
     <string name="saves_info">Chaque sauvegarde comprend deux fichiers portant le même nom : .sav et .hdr. Pour importer, choisissez un dossier contenant les deux fichiers ; pour exporter, choisissez un emplacement de sauvegarde.</string>
     <string name="btn_import_saves">IMPORTER DEPUIS UN DOSSIER</string>
@@ -104,6 +104,7 @@
     <string name="save_overwrite_message">Des fichiers portant ce nom existent déjà dans le dossier choisi. Remplacer les deux fichiers ?</string>
     <string name="save_overwrite">REMPLACER</string>
     <string name="touch_macro_title">Combinaison de boutons</string>
+    <string name="touch_macro_hint">Dans les paramètres de l’élément sélectionné, ouvrez « Combinaison de boutons » et choisissez au moins deux actions à déclencher simultanément. Une seule action rétablit un bouton normal. Le mode maintien/bascule se règle séparément dans ces mêmes paramètres.</string>
     <string name="touch_macro_apply">Appliquer</string>
     <string name="touch_macro_minimum">Sélectionnez au moins deux boutons pour créer une combinaison.</string>
     <string name="touch_camera_title">Réglages de la caméra / du stick droit</string>
