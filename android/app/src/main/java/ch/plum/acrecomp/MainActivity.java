@@ -234,7 +234,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         editorCameraButton = editorTool("🎯", topTools, v -> showCameraSettings());
         editorModeButton = editorTool("⌨️", topTools, v -> switchEditorMode());
         editorDeleteButton = editorTool("🗑️", topTools, v -> {
-            if (!touchPad.removeSelected()) android.widget.Toast.makeText(this, R.string.touch_editor_select_delete, android.widget.Toast.LENGTH_SHORT).show();
+            boolean removed = editorModeKeyboard ? keyboardPad.removeSelected() : touchPad.removeSelected();
+            if (!removed) android.widget.Toast.makeText(this, R.string.touch_editor_select_delete, android.widget.Toast.LENGTH_SHORT).show();
         });
         editorAddButton = editorTool("＋", topTools, v -> showAddElementMenu());
         editorDoneButton = editorTool("✓", topTools, v -> finishTouchEditor());
@@ -1198,7 +1199,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     private void showInGameMenu() {
-        final String[] actions = { S.t(R.string.control_editor), S.t(R.string.control_mode), S.t(R.string.exit_game) };
+        final String[] actions = { S.t(R.string.control_editor), S.t(R.string.set_control_mode), S.t(R.string.exit_game) };
         new android.app.AlertDialog.Builder(this)
                 .setTitle(S.t(R.string.hud_menu))
                 .setItems(actions, (dialog, which) -> {
