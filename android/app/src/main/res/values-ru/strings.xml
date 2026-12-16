@@ -42,6 +42,13 @@
     <string name="set_fps">"Частота кадров"</string>
     <string name="set_fps_vals">"30 fps (рекомендуется, как в оригинале)|60 fps (в толпе возможны просадки)"</string>
     <string name="set_touch">"Сенсорное управление"</string>
+    <string name="set_control_mode">Режим управления</string>
+    <string name="set_control_mode_vals">Геймпад|Клавиатура/мышь</string>
+    <string name="control_mode_keyboard">Переключить на клавиатуру/мышь</string>
+    <string name="control_mode_gamepad">Переключить на геймпад</string>
+    <string name="keyboard_editor_title">Редактор клавиатуры и мыши</string>
+    <string name="keyboard_editor_hint">Перетаскивайте клавиши и кнопки мыши для изменения расположения. Нажмите ＋, чтобы добавить WASD, клавиши действий или кнопки мыши. Через ⚙️ можно изменить назначение элемента и выбрать удержание/переключение. Перетаскивайте в области LOOK для поворота камеры. Раскладка сохраняется отдельно от геймпада.</string>
+    <string name="keyboard_add_control">Добавить клавишу или кнопку мыши</string>
     <string name="set_touch_vals">"автоматически (без геймпада)|всегда|выключено"</string>
     <string name="set_log">"Показывать лог при запуске"</string>
     <string name="set_log_vals">"выкл.|показать"</string>
