@@ -1,5 +1,6 @@
 # Clean-room Lazy JIT ARM64 Android APK builder (ZERO copyrighted game files, ZERO secrets).
 #
+# control_2 branch CI: keep the branch buildable independently from control.
 # Builds the clean-room Lazy JIT APK (`AssassinsCreed-Android-<ver>-lazy.apk`) containing ONLY
 # open-source engine code (Rust iced-x86 + Cranelift ARM64 JIT, custom Win32/DirectSound/XInput
 # runtime, DXVK-Native D3D9->Vulkan, and localized Android Launcher UI). Users supply their own
