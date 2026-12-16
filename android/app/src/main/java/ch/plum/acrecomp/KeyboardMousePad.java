@@ -24,6 +24,7 @@ final class KeyboardMousePad extends View {
         void onKey(int virtualKey, boolean down);
         void onMouseButtons(int buttons);
         void onMouseMove(float dx, float dy);
+        void onMouseAbsolute(float nx, float ny, int buttons, int wheel);
     }
 
     static final int MOUSE_LEFT = 1, MOUSE_RIGHT = 2, MOUSE_MIDDLE = 4;
@@ -95,7 +96,18 @@ final class KeyboardMousePad extends View {
         return null;
     }
 
+    int mouseButtons(){return mouseButtons;}
+
     @Override public boolean onTouchEvent(MotionEvent e) {
+        if((e.getSource() & android.view.InputDevice.SOURCE_MOUSE)==android.view.InputDevice.SOURCE_MOUSE) {
+            float nx=e.getX()/Math.max(1f,getWidth()),ny=e.getY()/Math.max(1f,getHeight());
+            int bs=e.getButtonState();
+            int buttons=((bs & MotionEvent.BUTTON_PRIMARY)!=0?MOUSE_LEFT:0)
+                    |((bs & MotionEvent.BUTTON_SECONDARY)!=0?MOUSE_RIGHT:0)
+                    |((bs & MotionEvent.BUTTON_TERTIARY)!=0?MOUSE_MIDDLE:0);
+            listener.onMouseAbsolute(nx,ny,buttons,0);
+            return true;
+        }
         int act=e.getActionMasked(), idx=Math.max(0,Math.min(e.getActionIndex(),e.getPointerCount()-1));
         int id=e.getPointerId(idx);
         if(editMode) return editTouch(e,act,idx,id);
@@ -130,6 +142,18 @@ final class KeyboardMousePad extends View {
             updateOutputs();invalidate();return true;
         }
         return true;
+    }
+
+    @Override public boolean onGenericMotionEvent(MotionEvent e) {
+        if((e.getSource() & android.view.InputDevice.SOURCE_MOUSE)!=android.view.InputDevice.SOURCE_MOUSE)return super.onGenericMotionEvent(e);
+        float nx=e.getX()/Math.max(1f,getWidth()),ny=e.getY()/Math.max(1f,getHeight());
+        if(e.getActionMasked()==MotionEvent.ACTION_HOVER_MOVE || e.getActionMasked()==MotionEvent.ACTION_HOVER_ENTER) {
+            listener.onMouseAbsolute(nx,ny,0,0);return true;
+        }
+        if(e.getActionMasked()==MotionEvent.ACTION_SCROLL) {
+            listener.onMouseAbsolute(nx,ny,0,Math.round(e.getAxisValue(MotionEvent.AXIS_VSCROLL)));return true;
+        }
+        return super.onGenericMotionEvent(e);
     }
 
     private boolean editTouch(MotionEvent e,int act,int idx,int id) {
