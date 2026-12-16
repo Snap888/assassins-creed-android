@@ -983,7 +983,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     } else {
                         touchPad.saveLayout();
                         android.widget.Toast.makeText(this, R.string.touch_editor_saved, android.widget.Toast.LENGTH_SHORT).show();
-                        ui.post(this::showSelectedElementSettings);
                     }
                 })
                 .setNegativeButton(R.string.btn_cancel, null)
@@ -1071,6 +1070,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         comboButton.setText(R.string.touch_macro_title);
         comboButton.setOnClickListener(v -> showSelectedComboEditor());
         panel.addView(comboButton);
+        android.widget.TextView comboHint = new android.widget.TextView(this);
+        comboHint.setText(R.string.touch_macro_hint);
+        comboHint.setTextSize(12);
+        panel.addView(comboHint);
         android.widget.Spinner action = new android.widget.Spinner(this);
         android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_item, EDITOR_ACTION_NAMES);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
