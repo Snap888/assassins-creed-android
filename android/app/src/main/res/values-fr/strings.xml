@@ -103,4 +103,12 @@
     <string name="save_overwrite_title">Remplacer les fichiers de sauvegarde existants ?</string>
     <string name="save_overwrite_message">Des fichiers portant ce nom existent déjà dans le dossier choisi. Remplacer les deux fichiers ?</string>
     <string name="save_overwrite">REMPLACER</string>
+    <string name="touch_macro_title">Combinaison de boutons</string>
+    <string name="touch_macro_apply">Appliquer</string>
+    <string name="touch_macro_minimum">Sélectionnez au moins deux boutons pour créer une combinaison.</string>
+    <string name="touch_camera_title">Réglages de la caméra / du stick droit</string>
+    <string name="touch_camera_sensitivity_value">Sensibilité de la caméra : %.2f</string>
+    <string name="touch_camera_deadzone_value">Zone morte : %.3f</string>
+    <string name="touch_camera_fine_value">Amplification des mouvements fins : %.2f</string>
+    <string name="touch_camera_invert_y">Inverser la caméra verticale</string>
 </resources>
