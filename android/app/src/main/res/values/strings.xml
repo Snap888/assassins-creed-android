@@ -88,7 +88,7 @@
     <string name="touch_editor_size">Element size</string>
     <string name="touch_editor_opacity">Opacity</string>
     <string name="touch_editor_settings">Control settings</string>
-    <string name="touch_editor_hint">Drag buttons to move them. Select a button, then use ⚙️ to change its action, size, opacity or hold/toggle behavior. Use ＋ to add and 🗑️ to remove.</string>
+    <string name="touch_editor_hint">Drag controls to move them. Select a control and tap ⚙️ to change its action, create a button combination, adjust size and opacity, or choose hold/toggle behavior. Button combinations are configured inside the selected control\'s settings. ＋ adds a control; 🗑️ removes it.</string>
     <string name="btn_saves">IMPORT / EXPORT SAVES</string>
     <string name="saves_info">Save slots consist of two files with the same name: .sav and .hdr. Select a folder containing both files for import, or choose a local save slot to export.</string>
     <string name="btn_import_saves">IMPORT SAVES FROM FOLDER</string>
@@ -106,6 +106,7 @@
     <string name="save_overwrite_message">Files with this name already exist in the selected folder. Replace both files?</string>
     <string name="save_overwrite">OVERWRITE</string>
     <string name="touch_macro_title">Button macro</string>
+    <string name="touch_macro_hint">In the selected control\'s settings, choose Button combination and select two or more actions to trigger together. Select one action to return to a single-button control. Hold/toggle mode is configured separately in the same settings.</string>
     <string name="touch_macro_apply">Apply</string>
     <string name="touch_macro_minimum">Select at least two buttons to create a macro.</string>
     <string name="touch_camera_title">Camera / right stick settings</string>
