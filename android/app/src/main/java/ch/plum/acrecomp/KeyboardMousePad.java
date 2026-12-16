@@ -208,6 +208,16 @@ final class KeyboardMousePad extends View {
     int selectedCode(){return selected>=0&&selected<controls.size()?controls.get(selected).code:0;}
     boolean selectedIsMouse(){return selected>=0&&selected<controls.size()&&controls.get(selected).mouse;}
     boolean selectedToggle(){return selected>=0&&selected<controls.size()&&controls.get(selected).toggle;}
+    float selectedSize(){return selected>=0&&selected<controls.size()?controls.get(selected).nr:.052f;}
+    float selectedOpacity(){return selected>=0&&selected<controls.size()?controls.get(selected).opacity:.48f;}
+    boolean setSelectedSize(float value){
+        if(selected<0||selected>=controls.size())return false;
+        Control c=controls.get(selected);c.nr=Math.max(.025f,Math.min(.12f,value));c.r=c.nr*getHeight();invalidate();return true;
+    }
+    boolean setSelectedOpacity(float value){
+        if(selected<0||selected>=controls.size())return false;
+        controls.get(selected).opacity=Math.max(.08f,Math.min(1f,value));invalidate();return true;
+    }
     boolean setSelectedToggle(boolean enabled){
         if(selected<0||selected>=controls.size())return false;
         Control c=controls.get(selected);c.toggle=enabled;if(!enabled)c.latched=false;updateOutputs();invalidate();return true;
