@@ -38,6 +38,7 @@
     <string name="control_mode_keyboard">Passa a Tastiera/Mouse</string>
     <string name="control_mode_gamepad">Passa a Gamepad</string>
     <string name="keyboard_editor_title">Editor tastiera / mouse</string>
+    <string name="keyboard_look_label">VISUALE / MOUSE</string>
     <string name="keyboard_editor_hint">Trascina i tasti e i pulsanti del mouse per spostarli. Usa ＋ per aggiungere WASD, tasti azione o pulsanti del mouse. ⚙️ modifica l’assegnazione e la modalità pressione/interruttore. Trascina nell’area LOOK per muovere la visuale. Il layout viene salvato separatamente dal Gamepad.</string>
     <string name="keyboard_add_control">Aggiungi comando tastiera / mouse</string>
     <string name="set_touch_vals">"automatico (senza controller)|sempre|disattivati"</string>
