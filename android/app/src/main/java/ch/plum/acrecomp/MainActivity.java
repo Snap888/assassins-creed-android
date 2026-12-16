@@ -100,7 +100,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private final int[][] pad = new int[PADS][8];      // buttons, hat, lt, rt, lx, ly, rx, ry
     private TouchPad touchPad;
     private TextSink textSink;
-    private TextView kbdButton, padToggleButton, editorHelpButton, editorSettingsButton, editorMacroButton, editorCameraButton, editorDeleteButton, editorAddButton, editorDoneButton;
+    private TextView kbdButton, padToggleButton, editorHelpButton, editorSettingsButton, editorCameraButton, editorDeleteButton, editorAddButton, editorDoneButton;
     private boolean touchOverlayOverride, touchOverlayUserState, editorPadWasVisible;
     private static MainActivity current;
 
@@ -221,7 +221,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         editorHelpButton = editorTool("?", topTools, v -> showTouchEditorHelp());
         editorHelpButton.setContentDescription(getString(R.string.touch_editor_title));
         editorSettingsButton = editorTool("⚙️", topTools, v -> showSelectedElementSettings());
-        editorMacroButton = editorTool("⛓", topTools, v -> showSelectedComboEditor());
         editorCameraButton = editorTool("🎯", topTools, v -> showCameraSettings());
         editorDeleteButton = editorTool("🗑️", topTools, v -> {
             if (!touchPad.removeSelected()) android.widget.Toast.makeText(this, R.string.touch_editor_select_delete, android.widget.Toast.LENGTH_SHORT).show();
@@ -876,7 +875,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         int v = visible ? View.VISIBLE : View.GONE;
         if (editorHelpButton != null) editorHelpButton.setVisibility(v);
         if (editorSettingsButton != null) editorSettingsButton.setVisibility(v);
-        if (editorMacroButton != null) editorMacroButton.setVisibility(v);
         if (editorCameraButton != null) editorCameraButton.setVisibility(v);
         if (editorDeleteButton != null) editorDeleteButton.setVisibility(v);
         if (editorAddButton != null) editorAddButton.setVisibility(v);
@@ -971,11 +969,21 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 .setPositiveButton(R.string.touch_macro_apply, (dialog, which) -> {
                     int mask = 0;
                     for (int i = 0; i < bits.length; i++) if (checked[i]) mask |= bits[i];
-                    if (!touchPad.setSelectedCombo(mask)) {
+                    boolean applied = false;
+                    if (Integer.bitCount(mask) == 1) {
+                        for (int i = 0; i < bits.length; i++) if (bits[i] == mask) {
+                            applied = touchPad.setSelectedAction(names[i], mask);
+                            break;
+                        }
+                    } else if (Integer.bitCount(mask) >= 2) {
+                        applied = touchPad.setSelectedCombo(mask);
+                    }
+                    if (!applied) {
                         android.widget.Toast.makeText(this, R.string.touch_macro_minimum, android.widget.Toast.LENGTH_SHORT).show();
                     } else {
                         touchPad.saveLayout();
                         android.widget.Toast.makeText(this, R.string.touch_editor_saved, android.widget.Toast.LENGTH_SHORT).show();
+                        ui.post(this::showSelectedElementSettings);
                     }
                 })
                 .setNegativeButton(R.string.btn_cancel, null)
@@ -1059,6 +1067,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         panel.setOrientation(android.widget.LinearLayout.VERTICAL);
         int pad = Math.round(18 * getResources().getDisplayMetrics().density);
         panel.setPadding(pad, pad, pad, 0);
+        android.widget.Button comboButton = new android.widget.Button(this);
+        comboButton.setText(R.string.touch_macro_title);
+        comboButton.setOnClickListener(v -> showSelectedComboEditor());
+        panel.addView(comboButton);
         android.widget.Spinner action = new android.widget.Spinner(this);
         android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_item, EDITOR_ACTION_NAMES);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
@@ -1075,7 +1087,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         behavior.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
                 new String[] { S.t(R.string.touch_editor_hold), S.t(R.string.touch_editor_toggle) }));
         behavior.setSelection(touchPad.selectedToggleMode() ? 1 : 0);
-        behavior.setEnabled(!comboSelected && touchPad.selectedBit() != TouchPad.STICK_L && touchPad.selectedBit() != TouchPad.STICK_R);
+        behavior.setEnabled(touchPad.selectedBit() != TouchPad.STICK_L && touchPad.selectedBit() != TouchPad.STICK_R);
         panel.addView(behavior);
         android.widget.TextView sizeLabel = new android.widget.TextView(this);
         sizeLabel.setText(R.string.touch_editor_size);
