@@ -1492,7 +1492,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     void setControlMode(String mode) {
         String next="keyboard".equals(mode)?"keyboard":"gamepad";
         prefs.edit().putString("control_mode",next).apply();
-        touchOverlayOverride=false;
+        touchOverlayOverride="gamepad".equals(next);
+        touchOverlayUserState=touchOverlayOverride;
         if("keyboard".equals(next)) {
             touchPad.reset();touchPad.setVisibility(View.GONE);releaseSlot(TOUCH_DEVICE);
             keyboardPad.reset();keyboardPad.setVisibility(started?View.VISIBLE:View.GONE);
