@@ -39,6 +39,11 @@ public class TouchPad extends View {
             START = 0x0010, BACK = 0x0020, L3 = 0x0040, R3 = 0x0080,
             LB = 0x0100, RB = 0x0200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
     static final int LT = -1, RT = -2, STICK_L = -3, STICK_R = -4;
+    static final int BUTTON_MASK = DUP | DDOWN | DLEFT | DRIGHT | START | BACK | L3 | R3 | LB | RB | A | B | X | Y;
+    private static boolean validAction(int bit) {
+        return bit == LT || bit == RT || bit == STICK_L || bit == STICK_R
+                || (bit != 0 && (bit & ~BUTTON_MASK) == 0);
+    }
 
     /** A round button: centre and radius as fractions of the view height; x from the right edge when right=true. */
     static final class Btn {
@@ -81,7 +86,7 @@ public class TouchPad extends View {
     private int editPointer = -1;
     private float editOffsetX, editOffsetY;
     private final SharedPreferences layoutPrefs;
-    private float stickSensitivity = 1.0f, cameraSensitivity = 1.0f, stickDeadzone = 0.12f, cameraDeadzone = 0.035f;
+    private float stickSensitivity = 1.0f, cameraSensitivity = 1.0f, stickDeadzone = 0.12f, cameraDeadzone = 0.01f, cameraCurve = 0.62f;
     private String movementMode = "stick", cameraMode = "stick";
     private boolean aimAssistInput;
     private int wasdState;
@@ -121,7 +126,8 @@ public class TouchPad extends View {
         stickSensitivity = layoutPrefs.getFloat("touch_stick_sens", 1.0f);
         cameraSensitivity = layoutPrefs.getFloat("touch_camera_sens", 1.0f);
         stickDeadzone = layoutPrefs.getFloat("touch_stick_deadzone", 0.12f);
-        cameraDeadzone = layoutPrefs.getFloat("touch_camera_deadzone", 0.035f);
+        cameraDeadzone = layoutPrefs.getFloat("touch_camera_deadzone", 0.01f);
+        cameraCurve = layoutPrefs.getFloat("touch_camera_curve", 0.62f);
         movementMode = layoutPrefs.getString("touch_movement_mode", "stick");
         cameraMode = layoutPrefs.getString("touch_camera_mode", "stick");
         aimAssistInput = layoutPrefs.getBoolean("touch_aim_assist_input", "stick".equals(cameraMode));
@@ -329,6 +335,28 @@ public class TouchPad extends View {
     int selectedIndex() { return selectedIndex; }
     String selectedLabel() { return selectedIndex >= 0 && selectedIndex < btns.size() ? btns.get(selectedIndex).label : null; }
     int selectedBit() { return selectedIndex >= 0 && selectedIndex < btns.size() ? btns.get(selectedIndex).bit : A; }
+    boolean setSelectedCombo(int mask) {
+        if (selectedIndex < 0 || selectedIndex >= btns.size() || mask == 0
+                || (mask & ~BUTTON_MASK) != 0 || Integer.bitCount(mask) < 2) return false;
+        Btn b = btns.get(selectedIndex);
+        b.bit = mask;
+        b.label = comboLabel(mask);
+        b.latched = false;
+        b.toggleMode = false;
+        report();
+        invalidate();
+        return true;
+    }
+    private static String comboLabel(int mask) {
+        StringBuilder out = new StringBuilder();
+        int[] bits = { A, B, X, Y, LB, RB, L3, R3, DUP, DDOWN, DLEFT, DRIGHT, START, BACK };
+        String[] names = { "A", "B", "X", "Y", "LB", "RB", "L3", "R3", "↑", "↓", "←", "→", "START", "BACK" };
+        for (int i = 0; i < bits.length; i++) if ((mask & bits[i]) != 0) {
+            if (out.length() > 0) out.append("+");
+            out.append(names[i]);
+        }
+        return out.toString();
+    }
     float selectedSize() { return selectedIndex >= 0 && selectedIndex < btns.size() ? btns.get(selectedIndex).nr : 0.06f; }
     float selectedOpacity() { return selectedIndex >= 0 && selectedIndex < btns.size() ? btns.get(selectedIndex).opacity : 0.42f; }
     boolean setSelectedSize(float value) {
@@ -385,10 +413,7 @@ public class TouchPad extends View {
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i);
                 int bit = o.optInt("bit", A);
-                if (bit != DUP && bit != DDOWN && bit != DLEFT && bit != DRIGHT
-                        && bit != START && bit != BACK && bit != L3 && bit != R3
-                        && bit != LB && bit != RB && bit != A && bit != B && bit != X && bit != Y
-                        && bit != LT && bit != RT && bit != STICK_L && bit != STICK_R) {
+                if (!validAction(bit)) {
                     throw new IllegalArgumentException("Unsupported control action: " + bit);
                 }
                 Btn b = new Btn(o.optString("label", "BTN"), bit, false, 0.5f, 0.5f, 0.06f, o.optInt("color", GREY));
@@ -430,7 +455,7 @@ public class TouchPad extends View {
     void setAnalogSettings(float stickSens, float stickDz, float cameraSens, float cameraDz) {
         stickSensitivity = Math.max(0.25f, Math.min(3.0f, stickSens));
         stickDeadzone = Math.max(0f, Math.min(0.35f, stickDz));
-        cameraSensitivity = Math.max(0.25f, Math.min(3.0f, cameraSens));
+        cameraSensitivity = Math.max(0.25f, Math.min(6.0f, cameraSens));
         cameraDeadzone = Math.max(0f, Math.min(0.20f, cameraDz));
         layoutPrefs.edit()
                 .putFloat("touch_stick_sens", stickSensitivity)
@@ -443,6 +468,20 @@ public class TouchPad extends View {
     float stickDeadzone() { return stickDeadzone; }
     float cameraSensitivity() { return cameraSensitivity; }
     float cameraDeadzone() { return cameraDeadzone; }
+    float cameraCurve() { return cameraCurve; }
+    void setCameraSettings(float sensitivity, float deadzone, float curve, boolean invertY) {
+        cameraSensitivity = Math.max(0.25f, Math.min(6.0f, sensitivity));
+        cameraDeadzone = Math.max(0f, Math.min(0.20f, deadzone));
+        cameraCurve = Math.max(0.45f, Math.min(1.0f, curve));
+        cameraInvertY = invertY;
+        layoutPrefs.edit()
+                .putFloat("touch_camera_sens", cameraSensitivity)
+                .putFloat("touch_camera_deadzone", cameraDeadzone)
+                .putFloat("touch_camera_curve", cameraCurve)
+                .putBoolean("touch_camera_invert_y", cameraInvertY).apply();
+        report();
+        invalidate();
+    }
 
     void reset() {
         releaseWasd();
@@ -458,8 +497,8 @@ public class TouchPad extends View {
     // The total turn therefore follows finger travel, not Android's MotionEvent delivery rate.
     private void addTrackpadLook(float x, float y) {
         float density = getResources().getDisplayMetrics().density;
-        trackpadPendingX += (x - camX) / density * cameraSensitivity / 500f;
-        trackpadPendingY += (cameraInvertY ? (y - camY) : (camY - y)) / density * cameraSensitivity / 500f;
+        trackpadPendingX += (x - camX) / density * cameraSensitivity / 350f;
+        trackpadPendingY += (cameraInvertY ? (y - camY) : (camY - y)) / density * cameraSensitivity / 350f;
         camX = x; camY = y;
         if (trackpadLastNanos == 0) trackpadLastNanos = SystemClock.elapsedRealtimeNanos();
         float vx = trackpadPendingX / 0.05f, vy = trackpadPendingY / 0.05f;
@@ -483,6 +522,13 @@ public class TouchPad extends View {
         }
     }
 
+    private float shapeCameraAxis(float value) {
+        float magnitude = Math.abs(value);
+        float dz = cameraDeadzone * 0.25f;
+        if (magnitude <= dz) return 0f;
+        float normalized = Math.min(1f, (magnitude - dz) / Math.max(0.001f, 1f - dz));
+        return Math.copySign((float)Math.pow(normalized, cameraCurve), value);
+    }
     private static int clamp(float v) { return Math.max(-32767, Math.min(32767, Math.round(v))); }
 
     private void report() {
@@ -511,11 +557,11 @@ public class TouchPad extends View {
             float scale = speed > 0.0001f ? adjusted / speed * cameraSensitivity : 0f;
             if (aimAssistInput) {
                 // Raw relative travel, played out over 50 ms as a virtual XInput right-stick pulse.
-                rx = clamp(camDx * 32767f);
-                ry = clamp(camDy * 32767f);
+                rx = clamp(shapeCameraAxis(camDx) * 32767f);
+                ry = clamp(shapeCameraAxis(camDy) * 32767f);
             } else if (cameraMode.equals("stick")) {
-                rx = clamp(camDx * scale / 0.85f * 32767f);
-                ry = clamp((cameraInvertY ? camDy : -camDy) * scale / 0.85f * 32767f);
+                rx = clamp(shapeCameraAxis(camDx * scale / 0.85f) * 32767f);
+                ry = clamp(shapeCameraAxis((cameraInvertY ? camDy : -camDy) * scale / 0.85f) * 32767f);
             }
         }
         if (movementMode.equals("wasd")) {
