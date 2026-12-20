@@ -11,6 +11,9 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -74,7 +77,7 @@ final class SaveGameManager {
         for (String base : bases) {
             Entry s = sav.get(base), h = hdr.get(base);
             if (s != null && h != null) pairs.add(new Pair(base, s.name, h.name, s.id, h.id));
-            else incomplete.add(base + (s == null ? " (.sav missing)" : " (.hdr missing)"));
+            else incomplete.add(base + (s == null ? " (.sav)" : " (.hdr)"));
         }
         return new Scan(pairs, incomplete);
     }
@@ -97,43 +100,79 @@ final class SaveGameManager {
         for (String base : bases) {
             File s = sav.get(base), h = hdr.get(base);
             if (s != null && h != null) pairs.add(new Pair(base, s.getName(), h.getName(), null, null));
-            else incomplete.add(base + (s == null ? " (.sav missing)" : " (.hdr missing)"));
+            else incomplete.add(base + (s == null ? " (.sav)" : " (.hdr)"));
         }
         return new Scan(pairs, incomplete);
     }
 
-    static void importPair(ContentResolver cr, Uri tree, Pair pair, File destination) throws IOException {
-        if (!destination.isDirectory() && !destination.mkdirs()) throw new IOException("Cannot create save directory");
-        copy(cr.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, pair.savId)),
-                new File(destination, pair.savName));
+    static synchronized void importPair(ContentResolver cr, Uri tree, Pair pair,
+                                        File destination, boolean replace) throws IOException {
+        if (!destination.isDirectory() && !destination.mkdirs()) throw new IOException();
+        Path sav = localTarget(destination, pair.savName);
+        Path hdr = localTarget(destination, pair.hdrName);
+        if (!replace && (Files.exists(sav) || Files.exists(hdr))) throw new ConfirmReplace();
+        Path stage = Files.createTempDirectory(destination.toPath(), ".import-");
+        Path data = stage.resolve("data"), header = stage.resolve("header");
         try {
-            copy(cr.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, pair.hdrId)),
-                    new File(destination, pair.hdrName));
-        } catch (IOException e) {
-            new File(destination, pair.savName).delete();
-            throw e;
+            stageFile(cr, tree, pair.savId, data);
+            stageFile(cr, tree, pair.hdrId, header);
+            installPair(data, header, sav, hdr);
+        } finally {
+            data.toFile().delete();
+            header.toFile().delete();
+            stage.toFile().delete(); // Keep a recovery copy if rollback itself failed.
         }
     }
 
-    static boolean hasConflictingFiles(ContentResolver cr, Uri tree, Pair pair) throws IOException {
-        String treeId = DocumentsContract.getTreeDocumentId(tree);
-        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, treeId);
-        String sav = pair.savName.toLowerCase(Locale.ROOT), hdr = pair.hdrName.toLowerCase(Locale.ROOT);
-        try (Cursor c = cr.query(children, new String[] {
-                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                DocumentsContract.Document.COLUMN_MIME_TYPE
-        }, null, null, null)) {
-            if (c == null) throw new IOException("Cannot list destination folder");
-            while (c.moveToNext()) {
-                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(1))) continue;
-                String name = c.getString(0).toLowerCase(Locale.ROOT);
-                if (name.equals(sav) || name.equals(hdr)) return true;
-            }
+    static final class ConfirmReplace extends IOException { }
+
+    private static Path localTarget(File dir, String name) throws IOException {
+        if (name.length() <= 4 || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0)
+            throw new IOException();
+        File[] files = dir.listFiles();
+        if (files == null) throw new IOException();
+        File match = null;
+        for (File file : files) {
+            if (!name.equalsIgnoreCase(file.getName())) continue;
+            if (match != null || !file.isFile() || Files.isSymbolicLink(file.toPath()))
+                throw new IOException();
+            match = file;
         }
-        return false;
+        return (match != null ? match : new File(dir, name)).toPath();
     }
 
-    static void exportPair(ContentResolver cr, Uri tree, Pair pair, File source) throws IOException {
+    private static void stageFile(ContentResolver cr, Uri tree, String id, Path target) throws IOException {
+        Uri uri = DocumentsContract.buildDocumentUriUsingTree(tree, id);
+        try (InputStream src = cr.openInputStream(uri);
+             FileOutputStream dst = new FileOutputStream(target.toFile())) {
+            copy(src, dst);
+            dst.getFD().sync();
+        }
+    }
+
+    // Both new files have already closed successfully. Each move is local to
+    // this filesystem. If the header move fails, its old file is untouched.
+    static void installPair(Path data, Path header, Path sav, Path hdr) throws IOException {
+        Path backup = data.resolveSibling("previous");
+        boolean hadData = Files.exists(sav);
+        try {
+            if (hadData) Files.copy(sav, backup);
+            Files.move(data, sav, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException | RuntimeException failure) {
+            backup.toFile().delete();
+            throw failure;
+        }
+        try {
+            Files.move(header, hdr, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException | RuntimeException failure) {
+            if (hadData) Files.move(backup, sav, StandardCopyOption.ATOMIC_MOVE);
+            else Files.delete(sav);
+            throw failure;
+        }
+        backup.toFile().delete();
+    }
+
+    static synchronized void exportPair(ContentResolver cr, Uri tree, Pair pair, File source) throws IOException {
         File sourceSav = new File(source, pair.savName), sourceHdr = new File(source, pair.hdrName);
         if (!sourceSav.isFile() || !sourceHdr.isFile()) throw new IOException("Local save pair is incomplete");
         String treeId = DocumentsContract.getTreeDocumentId(tree);
@@ -146,27 +185,21 @@ final class SaveGameManager {
         }, null, null, null)) {
             if (c == null) throw new IOException("Cannot list destination folder");
             while (c.moveToNext()) {
-                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(2))) continue;
                 existing.put(c.getString(1).toLowerCase(Locale.ROOT), c.getString(0));
             }
         }
         String savKey = pair.savName.toLowerCase(Locale.ROOT), hdrKey = pair.hdrName.toLowerCase(Locale.ROOT);
-        try {
-            if (existing.containsKey(savKey)) DocumentsContract.deleteDocument(cr,
-                    DocumentsContract.buildDocumentUriUsingTree(tree, existing.get(savKey)));
-            if (existing.containsKey(hdrKey)) DocumentsContract.deleteDocument(cr,
-                    DocumentsContract.buildDocumentUriUsingTree(tree, existing.get(hdrKey)));
-        } catch (Exception e) { throw new IOException("Cannot replace existing save pair", e); }
+        // SAF offers no transaction spanning two documents. Never truncate
+        // an existing backup, even if only one half of it is present.
+        if (existing.containsKey(savKey) || existing.containsKey(hdrKey)) throw new ExportConflict();
 
         Uri savUri = null, hdrUri = null;
         try {
             Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, treeId);
-            savUri = DocumentsContract.createDocument(cr, parent, "application/octet-stream", pair.savName);
-            if (savUri == null) throw new IOException("Cannot create " + pair.savName);
-            hdrUri = DocumentsContract.createDocument(cr, parent, "application/octet-stream", pair.hdrName);
-            if (hdrUri == null) throw new IOException("Cannot create " + pair.hdrName);
-            copy(new FileInputStream(sourceSav), cr.openOutputStream(savUri, "wt"));
-            copy(new FileInputStream(sourceHdr), cr.openOutputStream(hdrUri, "wt"));
+            savUri = createNew(cr, parent, pair.savName, existing);
+            hdrUri = createNew(cr, parent, pair.hdrName, existing);
+            exportFile(cr, savUri, sourceSav);
+            exportFile(cr, hdrUri, sourceHdr);
         } catch (Exception e) {
             if (savUri != null) try { DocumentsContract.deleteDocument(cr, savUri); } catch (Exception ignored) { }
             if (hdrUri != null) try { DocumentsContract.deleteDocument(cr, hdrUri); } catch (Exception ignored) { }
@@ -175,25 +208,38 @@ final class SaveGameManager {
         }
     }
 
-    private static void copy(InputStream in, File target) throws IOException {
-        if (in == null) throw new IOException("Cannot open source save");
-        File part = new File(target.getPath() + ".part");
-        try (InputStream src = in; OutputStream out = new FileOutputStream(part)) {
-            byte[] buffer = new byte[64 * 1024]; int n;
-            while ((n = src.read(buffer)) != -1) out.write(buffer, 0, n);
+    static final class ExportConflict extends IOException { }
+
+    private static Uri createNew(ContentResolver cr, Uri parent, String name,
+                                 Map<String, String> existing) throws IOException {
+        Uri uri = DocumentsContract.createDocument(cr, parent, "application/octet-stream", name);
+        if (uri == null || existing.containsValue(DocumentsContract.getDocumentId(uri)))
+            throw new IOException();
+        existing.put(name.toLowerCase(Locale.ROOT), DocumentsContract.getDocumentId(uri));
+        return uri;
+    }
+
+    private static void exportFile(ContentResolver cr, Uri uri, File source) throws IOException {
+        // Reject a provider rename that would make the pair undiscoverable.
+        try (Cursor c = cr.query(uri, new String[] { DocumentsContract.Document.COLUMN_DISPLAY_NAME },
+                null, null, null)) {
+            if (c == null || !c.moveToNext() || !source.getName().equals(c.getString(0)))
+                throw new IOException();
         }
-        if (!part.renameTo(target)) {
-            target.delete();
-            if (!part.renameTo(target)) throw new IOException("Cannot write " + target.getName());
+        try (InputStream src = new FileInputStream(source);
+             OutputStream dst = cr.openOutputStream(uri, "wt")) {
+            copy(src, dst);
         }
     }
 
-    private static void copy(InputStream in, OutputStream out) throws IOException {
-        if (in == null || out == null) throw new IOException("Cannot open save file");
-        try (InputStream src = in; OutputStream dst = out) {
-            byte[] buffer = new byte[64 * 1024]; int n;
-            while ((n = src.read(buffer)) != -1) dst.write(buffer, 0, n);
-            dst.flush();
-        }
+    private static void copy(InputStream src, OutputStream dst) throws IOException {
+        if (src == null || dst == null) throw new IOException();
+        byte[] buffer = new byte[64 * 1024];
+        int n = src.read(buffer);
+        if (n < 0) throw new IOException();
+        do {
+            dst.write(buffer, 0, n);
+        } while ((n = src.read(buffer)) != -1);
+        dst.flush();
     }
 }

@@ -541,7 +541,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     }, false);
                 });
             } catch (Exception e) {
-                ui.post(() -> launcher.setStatusNotice(S.f(R.string.save_export_failed, String.valueOf(e.getMessage()))));
+                ui.post(() -> launcher.setStatusNotice(S.f(R.string.save_export_failed, e.getClass().getSimpleName())));
             }
         }, "save-scan-local").start();
     }
@@ -591,26 +591,39 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     launcher.setStatusNotice(S.f(R.string.save_exported, pair.base));
                     launcher.showSaves();
                 });
+            } catch (SaveGameManager.ExportConflict conflict) {
+                ui.post(() -> {
+                    launcher.setStatusNotice(S.t(R.string.save_export_conflict));
+                    launcher.showSaves();
+                });
             } catch (Exception e) {
                 ui.post(() -> {
-                    launcher.setStatusNotice(S.f(R.string.save_export_failed, String.valueOf(e.getMessage())));
+                    launcher.setStatusNotice(S.f(R.string.save_export_failed, e.getClass().getSimpleName()));
                     launcher.showSaves();
                 });
             }
         }, "save-export").start();
     }
 
-    private void importSelectedSave(Uri tree, SaveGameManager.Pair pair) {
+    private void importSelectedSave(Uri tree, SaveGameManager.Pair pair, boolean replace) {
         new Thread(() -> {
             try {
-                SaveGameManager.importPair(getContentResolver(), tree, pair, SaveGameManager.directory(userDir()));
+                SaveGameManager.importPair(getContentResolver(), tree, pair, SaveGameManager.directory(userDir()), replace);
                 ui.post(() -> {
                     launcher.setStatusNotice(S.f(R.string.save_imported, pair.base));
                     launcher.showSaves();
                 });
+            } catch (SaveGameManager.ConfirmReplace conflict) {
+                ui.post(() -> new android.app.AlertDialog.Builder(this)
+                        .setTitle(S.t(R.string.save_overwrite_title))
+                        .setMessage(pair.base + "\n" + S.t(R.string.save_overwrite_message))
+                        .setNegativeButton(android.R.string.cancel, (d, w) -> launcher.showSaves())
+                        .setPositiveButton(S.t(R.string.save_overwrite),
+                                (d, w) -> importSelectedSave(tree, pair, true))
+                        .show());
             } catch (Exception e) {
                 ui.post(() -> {
-                    launcher.setStatusNotice(S.f(R.string.save_import_failed, String.valueOf(e.getMessage())));
+                    launcher.setStatusNotice(S.f(R.string.save_import_failed, e.getClass().getSimpleName()));
                     launcher.showSaves();
                 });
             }
@@ -647,13 +660,13 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 try {
                     SaveGameManager.Scan scan = SaveGameManager.scan(getContentResolver(), tree);
                     ui.post(() -> {
-                        Runnable choose = () -> chooseSavePair(scan.pairs, pair -> importSelectedSave(tree, pair), true);
+                        Runnable choose = () -> chooseSavePair(scan.pairs, pair -> importSelectedSave(tree, pair, false), true);
                         if (!scan.incomplete.isEmpty()) showIncompleteSaveWarning(scan.incomplete, choose);
                         else choose.run();
                     });
                 } catch (Exception e) {
                     ui.post(() -> {
-                        launcher.setStatusNotice(S.f(R.string.save_import_failed, String.valueOf(e.getMessage())));
+                        launcher.setStatusNotice(S.f(R.string.save_import_failed, e.getClass().getSimpleName()));
                         launcher.showSaves();
                     });
                 }
@@ -666,26 +679,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             SaveGameManager.Pair pair = pendingSaveExport;
             pendingSaveExport = null;
             if (pair == null) { launcher.showSaves(); return; }
-            new Thread(() -> {
-                try {
-                    boolean conflict = SaveGameManager.hasConflictingFiles(getContentResolver(), tree, pair);
-                    ui.post(() -> {
-                        if (conflict) {
-                            new android.app.AlertDialog.Builder(this)
-                                    .setTitle(R.string.save_overwrite_title)
-                                    .setMessage(R.string.save_overwrite_message)
-                                    .setNegativeButton(android.R.string.cancel, (dialog, which) -> launcher.showSaves())
-                                    .setPositiveButton(R.string.save_overwrite, (dialog, which) -> exportSelectedSave(tree, pair))
-                                    .show();
-                        } else exportSelectedSave(tree, pair);
-                    });
-                } catch (Exception e) {
-                    ui.post(() -> {
-                        launcher.setStatusNotice(S.f(R.string.save_export_failed, String.valueOf(e.getMessage())));
-                        launcher.showSaves();
-                    });
-                }
-            }, "save-export-check").start();
+            exportSelectedSave(tree, pair);
             return;
         }
         if (req == REQ_EXPORT_LOG) {
